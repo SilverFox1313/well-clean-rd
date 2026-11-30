@@ -61,7 +61,10 @@ export default function WellCleanLandingApp() {
           selectedServiceId={quoteSelection.serviceId}
           onSelectServiceForQuote={handleSelectServiceFromCatalog}
         />
-        <CoverageSection onSelectZoneForQuote={handleSelectZoneFromCoverage} />
+        <CoverageSection
+          selectedZoneId={quoteSelection.zoneId}
+          onSelectZoneForQuote={handleSelectZoneFromCoverage}
+        />
         <BeforeAfterGallery />
         <QuoteAndBookingSection
           selection={quoteSelection}

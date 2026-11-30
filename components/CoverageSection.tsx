@@ -1,19 +1,123 @@
 'use client';
 
-import { MapPin, ArrowUpRight } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowUpRight, MapPin } from 'lucide-react';
 import { COVERAGE_ZONES } from '@/data/wellclean-config';
+import type { CoverageZone } from '@/types/wellclean';
 
 interface CoverageSectionProps {
+  selectedZoneId?: string;
   onSelectZoneForQuote: (zoneId: string) => void;
 }
 
+const ISLAND_LABELS: Array<{
+  zoneId: string;
+  label: string;
+  x: number;
+  y: number;
+  isCoastCallout?: boolean;
+}> = [
+  { zoneId: 'bani', label: 'Baní', x: 353, y: 332 },
+  { zoneId: 'san-cristobal', label: 'S. Cristóbal', x: 400, y: 306 },
+  {
+    zoneId: 'juan-dolio',
+    label: 'Juan Dolio',
+    x: 548,
+    y: 356,
+    isCoastCallout: true,
+  },
+  { zoneId: 'bavaro-punta-cana', label: 'Bávaro / Punta Cana', x: 697, y: 312 },
+];
+
+const GSD_INSET_REGIONS: Array<{
+  zoneId: string;
+  shortLabel: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  isPrimary?: boolean;
+}> = [
+  {
+    zoneId: 'pedro-brand',
+    shortLabel: 'Pedro Brand',
+    x: 394,
+    y: 416,
+    w: 84,
+    h: 34,
+  },
+  {
+    zoneId: 'santo-domingo-norte',
+    shortLabel: 'SD Norte',
+    x: 482,
+    y: 416,
+    w: 88,
+    h: 34,
+  },
+  {
+    zoneId: 'santo-domingo-este',
+    shortLabel: 'SD Este',
+    x: 574,
+    y: 416,
+    w: 88,
+    h: 34,
+  },
+  {
+    zoneId: 'boca-chica',
+    shortLabel: 'Boca Chica',
+    x: 666,
+    y: 416,
+    w: 84,
+    h: 34,
+  },
+  {
+    zoneId: 'haina',
+    shortLabel: 'Haina',
+    x: 394,
+    y: 454,
+    w: 76,
+    h: 34,
+  },
+  {
+    zoneId: 'santo-domingo-oeste',
+    shortLabel: 'SD Oeste',
+    x: 474,
+    y: 454,
+    w: 82,
+    h: 34,
+  },
+  {
+    zoneId: 'zona-metropolitana',
+    shortLabel: 'Zona Metro (RD$0)',
+    x: 560,
+    y: 454,
+    w: 108,
+    h: 34,
+    isPrimary: true,
+  },
+  {
+    zoneId: 'distrito-nacional',
+    shortLabel: 'Distrito Nac.',
+    x: 672,
+    y: 454,
+    w: 78,
+    h: 34,
+  },
+];
+
 export default function CoverageSection({
+  selectedZoneId,
   onSelectZoneForQuote,
 }: CoverageSectionProps) {
-  const metroZone = COVERAGE_ZONES.find((z) => !z.hasExtraTransferFee);
-  const extraFeeZones = COVERAGE_ZONES.filter((z) => z.hasExtraTransferFee);
+  const [inspectedZoneId, setInspectedZoneId] = useState<string>(
+    selectedZoneId || 'zona-metropolitana'
+  );
+
+  const activeZone: CoverageZone =
+    COVERAGE_ZONES.find((z) => z.id === inspectedZoneId) ?? COVERAGE_ZONES[0];
 
   const handleChooseZone = (zoneId: string) => {
+    setInspectedZoneId(zoneId);
     onSelectZoneForQuote(zoneId);
     const el = document.getElementById('cotizador');
     if (el) {
@@ -21,102 +125,417 @@ export default function CoverageSection({
     }
   };
 
+  const getRegionFillClass = (zoneId: string, isPrimary = false) => {
+    const isActive = activeZone.id === zoneId;
+    if (isPrimary) {
+      return isActive
+        ? 'fill-cyan-700 stroke-cyan-900 dark:fill-teal-400 dark:stroke-white'
+        : 'fill-cyan-600 stroke-cyan-800 hover:fill-cyan-700 dark:fill-teal-500 dark:stroke-teal-200 dark:hover:fill-teal-400';
+    }
+    return isActive
+      ? 'fill-amber-500 stroke-amber-800 dark:fill-amber-300 dark:stroke-white'
+      : 'fill-amber-300 stroke-amber-600/70 hover:fill-amber-400 dark:fill-amber-400/75 dark:stroke-amber-200/70 dark:hover:fill-amber-300';
+  };
+
+  const neutralProvinceClass =
+    'fill-white stroke-slate-300 dark:fill-slate-800/60 dark:stroke-slate-700';
+
   return (
     <section
       id="cobertura"
       className="border-b border-slate-200 bg-slate-50 py-14 sm:py-20 dark:border-white/10 dark:bg-[#090B0E]"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
-          <p className="text-xs sm:text-sm font-medium text-cyan-700 dark:text-teal-400">
-            Cobertura Geográfica
-          </p>
-          <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[#F4F4F6] text-balance">
-            Cobertura en Santo Domingo y zonas con traslado adicional.
-          </h2>
-          <p className="mt-3 text-sm sm:text-base text-slate-600 dark:text-[#A1A8B3]">
-            La zona metropolitana no tiene costo adicional por traslado. Las demás zonas y
-            provincias listadas cuentan con recargo adicional por traslado cuyo monto se
-            confirma al momento de cotizar según la dirección exacta.
-          </p>
-        </div>
-
-        <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Bloque 1: Zona Metropolitana sin costo adicional */}
-          <div className="flex flex-col justify-between rounded-2xl border border-cyan-600/40 bg-white p-6 sm:p-8 dark:border-teal-400/35 dark:bg-[#11151B] lg:col-span-5">
-            <div>
-              <div className="flex items-center gap-2 text-xs font-medium text-cyan-700 dark:text-teal-300">
-                <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Cobertura base · Sin costo adicional</span>
-              </div>
-
-              <h3 className="mt-3 font-display text-xl sm:text-2xl font-semibold text-slate-900 dark:text-[#F4F4F6]">
-                Zona Metropolitana
-              </h3>
-
-              <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-[#B2BAC6]">
-                Traslado incluido sin cargo extra dentro de nuestra cobertura metropolitana
-                principal. Selecciona esta opción en el cotizador si tu servicio está dentro
-                de la zona metropolitana sin recargo.
-              </p>
-
-              <div className="mt-6 border-t border-slate-100 pt-4 text-sm text-slate-800 dark:border-white/10 dark:text-[#E2E6EC]">
-                <p className="font-medium">Costo por traslado: RD$0 (Incluido)</p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-[#8A94A6]">
-                  Sujeto a confirmación de sector específico vía WhatsApp.
-                </p>
-              </div>
-            </div>
-
-            {metroZone && (
-              <button
-                type="button"
-                onClick={() => handleChooseZone(metroZone.id)}
-                className="mt-6 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-cyan-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-300"
-              >
-                <span>Cotizar en Zona Metropolitana</span>
-                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            )}
+        {/* Encabezado alineado a la izquierda */}
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <p className="text-xs sm:text-sm font-medium text-cyan-700 dark:text-teal-400">
+              Cobertura Geográfica
+            </p>
+            <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[#F4F4F6] text-balance">
+              Cobertura en Santo Domingo y zonas con traslado adicional.
+            </h2>
+            <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-[#A1A8B3]">
+              Toca o pasa el cursor por cualquier región iluminada del mapa para ver su
+              condición de traslado y seleccionarla en el cotizador.
+            </p>
           </div>
 
-          {/* Bloque 2: Otras zonas y provincias con recargo adicional por traslado */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-white/10 dark:bg-[#11151B] lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-medium text-slate-500 dark:text-[#8A94A6]">
-                Zonas y provincias reportadas · Recargo adicional por traslado
-              </p>
-              <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">
-                Recargo por confirmar
+          {/* Leyenda mínima de solo 2 indicadores */}
+          <div className="flex flex-wrap items-center gap-5 text-xs sm:text-sm text-slate-700 dark:text-[#CBD5E1] shrink-0">
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-3 w-3 rounded-sm bg-cyan-600 dark:bg-teal-400"
+              />
+              <span>Cobertura base sin costo adicional</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-3 w-3 rounded-sm bg-amber-400 dark:bg-amber-300"
+              />
+              <span>Zonas con recargo por traslado</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Mapa SVG interactivo + Tarjeta/Tooltip de zona seleccionada */}
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+          {/* Mapa SVG de República Dominicana */}
+          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100/75 p-3 sm:p-5 lg:col-span-8 dark:border-white/10 dark:bg-[#0D1117]">
+            <svg
+              viewBox="0 0 800 515"
+              role="img"
+              aria-label="Mapa interactivo de cobertura de Well Clean RD en República Dominicana"
+              className="h-auto w-full select-none"
+            >
+              {/* Provincias fuera de cobertura (neutro discreto) */}
+              <g aria-label="Provincias fuera de cobertura directa">
+                {/* Noroeste: Monte Cristi / Dajabón / Valverde / Santiago Rodríguez */}
+                <path
+                  d="M 101 100 L 120 71 L 190 66 L 241 60 L 248 122 L 185 158 L 108 148 Z"
+                  strokeWidth="1.25"
+                  strokeLinejoin="round"
+                  className={neutralProvinceClass}
+                />
+                {/* Cibao Norte y Central: Puerto Plata / Santiago / La Vega / Espaillat / Duarte */}
+                <path
+                  d="M 241 60 L 299 82 L 353 89 L 447 110 L 456 159 L 420 205 L 395 255 L 330 265 L 260 220 L 248 122 Z"
+                  strokeWidth="1.25"
+                  strokeLinejoin="round"
+                  className={neutralProvinceClass}
+                />
+                {/* Nordeste y Samaná */}
+                <path
+                  d="M 447 110 L 468 145 L 493 189 L 514 170 L 587 174 L 553 192 L 503 207 L 485 215 L 445 205 L 456 159 Z"
+                  strokeWidth="1.25"
+                  strokeLinejoin="round"
+                  className={neutralProvinceClass}
+                />
+                {/* Suroeste y Sur Profundo: San Juan / Azua / Barahona / Pedernales */}
+                <path
+                  d="M 108 148 L 185 158 L 248 122 L 260 220 L 330 265 L 335 320 L 320 349 L 292 336 L 245 362 L 222 377 L 196 432 L 151 487 L 101 408 L 82 325 L 110 251 Z"
+                  strokeWidth="1.25"
+                  strokeLinejoin="round"
+                  className={neutralProvinceClass}
+                />
+                {/* Monte Plata / Interior Central */}
+                <path
+                  d="M 395 255 L 420 205 L 485 215 L 515 245 L 505 288 L 418 282 L 385 275 Z"
+                  strokeWidth="1.25"
+                  strokeLinejoin="round"
+                  className={neutralProvinceClass}
+                />
+                {/* Hato Mayor / El Seibo / Interior Este */}
+                <path
+                  d="M 503 207 L 542 218 L 606 233 L 655 252 L 642 308 L 564 312 L 528 310 L 505 288 L 515 245 L 485 215 Z"
+                  strokeWidth="1.25"
+                  strokeLinejoin="round"
+                  className={neutralProvinceClass}
+                />
+                {/* San Pedro interior / La Romana */}
+                <path
+                  d="M 564 312 L 642 308 L 682 322 L 645 345 L 620 336 L 564 336 Z"
+                  strokeWidth="1.25"
+                  strokeLinejoin="round"
+                  className={neutralProvinceClass}
+                />
+              </g>
+
+              {/* Regiones con cobertura iluminadas en la silueta de la isla */}
+              <g aria-label="Zonas con cobertura en República Dominicana">
+                {/* Baní (Peravia) */}
+                <path
+                  d="M 330 265 L 385 275 L 390 330 L 366 368 L 323 377 L 320 349 L 335 320 Z"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                  tabIndex={0}
+                  role="button"
+                  aria-label="Baní: Recargo adicional por traslado"
+                  onMouseEnter={() => setInspectedZoneId('bani')}
+                  onFocus={() => setInspectedZoneId('bani')}
+                  onClick={() => setInspectedZoneId('bani')}
+                  className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
+                    'bani'
+                  )}`}
+                />
+
+                {/* San Cristóbal */}
+                <path
+                  d="M 385 275 L 418 282 L 422 338 L 400 371 L 366 368 L 390 330 Z"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                  tabIndex={0}
+                  role="button"
+                  aria-label="San Cristóbal: Recargo adicional por traslado"
+                  onMouseEnter={() => setInspectedZoneId('san-cristobal')}
+                  onFocus={() => setInspectedZoneId('san-cristobal')}
+                  onClick={() => setInspectedZoneId('san-cristobal')}
+                  className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
+                    'san-cristobal'
+                  )}`}
+                />
+
+                {/* Gran Santo Domingo exterior en isla (Pedro Brand, SD Norte, SD Oeste, SD Este, Haina, Distrito Nacional) */}
+                <path
+                  d="M 418 282 L 505 288 L 498 308 L 501 333 L 450 327 L 422 338 Z"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                  tabIndex={0}
+                  role="button"
+                  aria-label="Gran Santo Domingo (zonas con recargo por traslado)"
+                  onMouseEnter={() => setInspectedZoneId('distrito-nacional')}
+                  onFocus={() => setInspectedZoneId('distrito-nacional')}
+                  onClick={() => setInspectedZoneId('distrito-nacional')}
+                  className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
+                    'distrito-nacional'
+                  )}`}
+                />
+
+                {/* Zona Metropolitana (núcleo primario en isla) */}
+                <circle
+                  cx="453"
+                  cy="310"
+                  r="13"
+                  strokeWidth="2"
+                  tabIndex={0}
+                  role="button"
+                  aria-label="Zona Metropolitana: Cobertura base sin costo adicional"
+                  onMouseEnter={() => setInspectedZoneId('zona-metropolitana')}
+                  onFocus={() => setInspectedZoneId('zona-metropolitana')}
+                  onClick={() => setInspectedZoneId('zona-metropolitana')}
+                  className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
+                    'zona-metropolitana',
+                    true
+                  )}`}
+                />
+
+                {/* Boca Chica */}
+                <path
+                  d="M 498 308 L 528 310 L 528 335 L 501 333 Z"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                  tabIndex={0}
+                  role="button"
+                  aria-label="Boca Chica: Recargo adicional por traslado"
+                  onMouseEnter={() => setInspectedZoneId('boca-chica')}
+                  onFocus={() => setInspectedZoneId('boca-chica')}
+                  onClick={() => setInspectedZoneId('boca-chica')}
+                  className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
+                    'boca-chica'
+                  )}`}
+                />
+
+                {/* Juan Dolio */}
+                <path
+                  d="M 528 310 L 564 312 L 564 336 L 536 336 L 528 335 Z"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                  tabIndex={0}
+                  role="button"
+                  aria-label="Juan Dolio: Recargo adicional por traslado"
+                  onMouseEnter={() => setInspectedZoneId('juan-dolio')}
+                  onFocus={() => setInspectedZoneId('juan-dolio')}
+                  onClick={() => setInspectedZoneId('juan-dolio')}
+                  className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
+                    'juan-dolio'
+                  )}`}
+                />
+
+                {/* Bávaro / Punta Cana */}
+                <path
+                  d="M 642 308 L 655 252 L 699 270 L 742 303 L 731 334 L 686 373 L 645 345 L 682 322 Z"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                  tabIndex={0}
+                  role="button"
+                  aria-label="Bávaro / Punta Cana: Recargo adicional por traslado"
+                  onMouseEnter={() => setInspectedZoneId('bavaro-punta-cana')}
+                  onFocus={() => setInspectedZoneId('bavaro-punta-cana')}
+                  onClick={() => setInspectedZoneId('bavaro-punta-cana')}
+                  className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
+                    'bavaro-punta-cana'
+                  )}`}
+                />
+              </g>
+
+              {/* Etiquetas geográficas discretas en la isla */}
+              <g className="pointer-events-none">
+                <text
+                  x="318"
+                  y="156"
+                  textAnchor="middle"
+                  className="fill-slate-400 dark:fill-slate-500 text-[12px] font-medium"
+                >
+                  Cibao / Norte
+                </text>
+                <text
+                  x="196"
+                  y="328"
+                  textAnchor="middle"
+                  className="fill-slate-400 dark:fill-slate-500 text-[12px] font-medium"
+                >
+                  Sur
+                </text>
+                {ISLAND_LABELS.map((item) => (
+                  <text
+                    key={item.zoneId}
+                    x={item.x}
+                    y={item.y}
+                    textAnchor="middle"
+                    className={
+                      item.isCoastCallout
+                        ? 'fill-slate-700 dark:fill-slate-300 text-[10px] font-semibold'
+                        : 'fill-slate-900 dark:fill-slate-950 text-[10px] font-semibold'
+                    }
+                  >
+                    {item.label}
+                  </text>
+                ))}
+              </g>
+
+              {/* Líneas guía hacia el recuadro ampliado de Gran Santo Domingo */}
+              <line
+                x1="444"
+                y1="327"
+                x2="386"
+                y2="390"
+                strokeDasharray="4 4"
+                className="stroke-cyan-700/45 dark:stroke-teal-400/45"
+                strokeWidth="1.25"
+              />
+              <line
+                x1="505"
+                y1="333"
+                x2="758"
+                y2="390"
+                strokeDasharray="4 4"
+                className="stroke-cyan-700/45 dark:stroke-teal-400/45"
+                strokeWidth="1.25"
+              />
+
+              {/* Recuadro de detalle cartográfico para Gran Santo Domingo y Boca Chica */}
+              <g aria-label="Detalle interactivo de Gran Santo Domingo">
+                <rect
+                  x="386"
+                  y="390"
+                  width="372"
+                  height="110"
+                  rx="14"
+                  className="fill-white/95 stroke-slate-300 dark:fill-[#11151B]/95 dark:stroke-white/15"
+                  strokeWidth="1.25"
+                />
+                <text
+                  x="400"
+                  y="408"
+                  className="fill-slate-600 dark:fill-[#94A3B8] text-[11px] font-semibold"
+                >
+                  Detalle Gran Santo Domingo y costa este cercana
+                </text>
+
+                {GSD_INSET_REGIONS.map((item) => {
+                  const isActive = activeZone.id === item.zoneId;
+                  return (
+                    <g
+                      key={item.zoneId}
+                      tabIndex={0}
+                      role="button"
+                      aria-label={`${item.shortLabel}: ${
+                        item.isPrimary
+                          ? 'Sin costo adicional por traslado'
+                          : 'Recargo adicional por traslado'
+                      }`}
+                      onMouseEnter={() => setInspectedZoneId(item.zoneId)}
+                      onFocus={() => setInspectedZoneId(item.zoneId)}
+                      onClick={() => setInspectedZoneId(item.zoneId)}
+                      className="cursor-pointer focus:outline-none"
+                    >
+                      <rect
+                        x={item.x}
+                        y={item.y}
+                        width={item.w}
+                        height={item.h}
+                        rx="8"
+                        strokeWidth={isActive ? '2' : '1.25'}
+                        className={`transition-colors duration-150 ${getRegionFillClass(
+                          item.zoneId,
+                          item.isPrimary
+                        )}`}
+                      />
+                      <text
+                        x={item.x + item.w / 2}
+                        y={item.y + item.h / 2 + 4}
+                        textAnchor="middle"
+                        className={`pointer-events-none text-[10.5px] font-semibold ${
+                          item.isPrimary
+                            ? 'fill-white dark:fill-[#061312]'
+                            : 'fill-slate-900 dark:fill-slate-950'
+                        }`}
+                      >
+                        {item.shortLabel}
+                      </text>
+                    </g>
+                  );
+                })}
+              </g>
+            </svg>
+          </div>
+
+          {/* Tarjeta / Tooltip limpia de la zona activa */}
+          <aside className="lg:col-span-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#11151B]">
+            <div className="flex items-center gap-2 text-xs font-medium">
+              <MapPin
+                className={`h-4 w-4 shrink-0 ${
+                  activeZone.hasExtraTransferFee
+                    ? 'text-amber-600 dark:text-amber-300'
+                    : 'text-cyan-700 dark:text-teal-400'
+                }`}
+                aria-hidden="true"
+              />
+              <span
+                className={
+                  activeZone.hasExtraTransferFee
+                    ? 'text-amber-700 dark:text-amber-300'
+                    : 'text-cyan-700 dark:text-teal-300'
+                }
+              >
+                {activeZone.hasExtraTransferFee
+                  ? 'Zona con recargo por traslado'
+                  : 'Cobertura base · Sin costo adicional'}
               </span>
             </div>
 
-            <h3 className="mt-2 font-display text-xl sm:text-2xl font-semibold text-slate-900 dark:text-[#F4F4F6]">
-              Otras zonas y provincias atendidas
+            <h3 className="mt-3 font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[#F4F4F6]">
+              {activeZone.name}
             </h3>
 
-            <p className="mt-2 text-sm text-slate-600 dark:text-[#A1A8B3]">
-              Toca una zona para seleccionarla directamente en el cotizador:
+            <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-[#B2BAC6]">
+              {activeZone.hasExtraTransferFee
+                ? 'Esta zona cuenta con recargo adicional por traslado. El monto final se confirma por WhatsApp según la dirección exacta.'
+                : 'Traslado incluido sin costo adicional (RD$0) dentro de nuestra cobertura metropolitana principal.'}
             </p>
 
-            <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {extraFeeZones.map((zone) => (
-                <button
-                  key={zone.id}
-                  type="button"
-                  onClick={() => handleChooseZone(zone.id)}
-                  className="group flex min-h-[46px] items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-left transition-colors duration-150 hover:border-cyan-600 hover:bg-cyan-50/70 dark:border-white/10 dark:bg-[#161B22] dark:hover:border-teal-400/50 dark:hover:bg-[#1A2029] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400"
-                >
-                  <span className="text-sm font-medium text-slate-800 group-hover:text-cyan-800 dark:text-[#E2E6EC] dark:group-hover:text-teal-300">
-                    {zone.name}
-                  </span>
-                  <span className="text-xs text-slate-500 dark:text-[#8A94A6] whitespace-nowrap shrink-0">
-                    + Traslado
-                  </span>
-                </button>
-              ))}
+            <div className="mt-5 border-t border-slate-200 pt-4 text-xs text-slate-600 dark:border-white/10 dark:text-[#94A3B8]">
+              <p className="font-medium text-slate-800 dark:text-[#E2E6EC]">
+                Condición de traslado:{' '}
+                <span className="font-mono">
+                  {activeZone.hasExtraTransferFee
+                    ? 'Recargo adicional por confirmar'
+                    : 'RD$0 (Incluido)'}
+                </span>
+              </p>
             </div>
-          </div>
+
+            <button
+              type="button"
+              onClick={() => handleChooseZone(activeZone.id)}
+              className="mt-6 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-cyan-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-300"
+            >
+              <span>Seleccionar en el cotizador</span>
+              <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </button>
+          </aside>
         </div>
       </div>
     </section>
