@@ -9,7 +9,6 @@ import ThemeToggle from '@/components/ThemeToggle';
 const NAV_LINKS = [
   { href: '#servicios', label: 'Servicios' },
   { href: '#cobertura', label: 'Cobertura' },
-  { href: '#antes-despues', label: 'Antes y Después' },
   { href: '#cotizador', label: 'Cotizador' },
   { href: '#faq', label: 'FAQ' },
 ];

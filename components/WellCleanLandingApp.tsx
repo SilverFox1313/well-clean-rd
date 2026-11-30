@@ -7,7 +7,6 @@ import Navbar from '@/components/Navbar';
 import HeroSection from '@/components/HeroSection';
 import ServicesCatalog from '@/components/ServicesCatalog';
 import CoverageSection from '@/components/CoverageSection';
-import BeforeAfterGallery from '@/components/BeforeAfterGallery';
 import QuoteAndBookingSection from '@/components/QuoteAndBookingSection';
 import FaqChatbot from '@/components/FaqChatbot';
 import Footer from '@/components/Footer';
@@ -65,7 +64,6 @@ export default function WellCleanLandingApp() {
           selectedZoneId={quoteSelection.zoneId}
           onSelectZoneForQuote={handleSelectZoneFromCoverage}
         />
-        <BeforeAfterGallery />
         <QuoteAndBookingSection
           selection={quoteSelection}
           onChangeSelection={setQuoteSelection}

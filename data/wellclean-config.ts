@@ -10,6 +10,8 @@ export const BUSINESS_INFO = {
   city: 'Santo Domingo, República Dominicana',
   whatsappDisplay: '829-433-1111',
   whatsappInternational: '18294331111',
+  instagramUrl: 'https://instagram.com/well.cleanrd',
+  instagramHandle: '@well.cleanrd',
   logoPlaceholderText: 'Espacio reservado: Logo definitivo Well Clean RD',
   currencyCode: 'RD$',
   schedule: {

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Instagram } from 'lucide-react';
 import { BUSINESS_INFO } from '@/data/wellclean-config';
 import { buildWhatsAppUrl } from '@/lib/quote-logic';
 
@@ -21,6 +22,18 @@ export default function Footer() {
             <p className="mt-3 text-xs text-slate-500 dark:text-[#64748B]">
               {BUSINESS_INFO.logoPlaceholderText}
             </p>
+
+            <div className="mt-4">
+              <a
+                href={BUSINESS_INFO.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 transition-colors duration-150 hover:border-pink-500/40 hover:bg-pink-50/50 hover:text-pink-600 dark:border-white/10 dark:bg-[#11151B] dark:text-[#E2E6EC] dark:hover:border-pink-500/50 dark:hover:text-pink-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400"
+              >
+                <Instagram className="h-4 w-4 shrink-0 text-pink-600 dark:text-pink-400" aria-hidden="true" />
+                <span>Ver trabajos reales en Instagram ({BUSINESS_INFO.instagramHandle})</span>
+              </a>
+            </div>
           </div>
 
           <div>
