@@ -49,7 +49,7 @@ export default function Navbar() {
 
           <a
             href="#cotizador"
-            className="inline-flex h-10 items-center justify-center rounded-lg bg-cyan-700 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold leading-none text-white transition-colors duration-150 hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-300"
+            className="hidden sm:inline-flex h-10 items-center justify-center rounded-lg bg-cyan-700 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold leading-none text-white transition-colors duration-150 hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-300"
           >
             Cotizar ahora
           </a>
