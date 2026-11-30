@@ -1,11 +1,53 @@
 'use client';
 
 import Image from 'next/image';
-import { ArrowRight, MessageCircle, ImageIcon } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
 import { BUSINESS_INFO } from '@/data/wellclean-config';
 import { buildWhatsAppUrl } from '@/lib/quote-logic';
 import heroLivingImg from '@/src/assets/images/hero_well_clean_living_1796065407632.jpg';
+
+// Cuando el logo definitivo esté listo, asigna aquí su ruta (ej. "/images/logo-wellclean.svg")
+const BRAND_LOGO_SRC: string | null = null;
+
+function BrandLogoBadge() {
+  if (BRAND_LOGO_SRC) {
+    return (
+      <div className="mb-6 inline-flex items-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={BRAND_LOGO_SRC}
+          alt={BUSINESS_INFO.brandName}
+          className="h-10 w-auto object-contain"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-6 inline-flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-xs dark:border-white/10 dark:bg-[#11151B] dark:shadow-none">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-700/10 text-cyan-700 dark:bg-teal-500/15 dark:text-teal-300">
+        <Sparkles className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <span className="font-display text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-[#F4F4F6]">
+        {BUSINESS_INFO.brandName}
+      </span>
+    </div>
+  );
+}
+
+function WhatsAppIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="#25D366"
+      aria-hidden="true"
+      className="h-5 w-5 shrink-0"
+    >
+      <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.891-.125-.438-.141-1-.328-1.719-.641-3.016-1.297-4.984-4.328-5.141-4.531-.141-.203-1.219-1.625-1.219-3.109s.766-2.203 1.047-2.5c.266-.297.594-.375.797-.375.203 0 .391.016.563.016.188.016.438-.063.672.516.25.609.859 2.094.938 2.25.078.156.125.344.031.547-.109.203-.156.328-.313.5-.156.188-.328.406-.469.547-.156.156-.313.328-.141.641.188.297.813 1.344 1.75 2.172 1.203 1.063 2.219 1.391 2.531 1.547.297.156.484.125.656-.078.188-.203.766-.891.969-1.203.203-.297.406-.25.688-.156.281.109 1.781.844 2.094 1 .297.141.5.219.578.344.078.125.078.734-.172 1.438z" />
+    </svg>
+  );
+}
 
 export default function HeroSection() {
   const directWhatsappUrl = buildWhatsAppUrl(
@@ -27,20 +69,7 @@ export default function HeroSection() {
             className="flex flex-col justify-between lg:col-span-6"
           >
             <div>
-              {/* Espacio reservado identificado para logo definitivo */}
-              <div className="mb-6 inline-flex items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-white px-3.5 py-2.5 dark:border-white/20 dark:bg-[#11151B]">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-slate-500 dark:border-white/10 dark:bg-[#171C24] dark:text-[#94A3B8]">
-                  <ImageIcon className="h-4 w-4" aria-hidden="true" />
-                </div>
-                <div className="text-left">
-                  <p className="text-xs font-medium text-slate-800 dark:text-[#E2E6EC]">
-                    {BUSINESS_INFO.logoPlaceholderText}
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-[#8A94A6]">
-                    Formato recomendado: SVG o PNG transparente
-                  </p>
-                </div>
-              </div>
+              <BrandLogoBadge />
 
               <p className="mb-3 text-xs sm:text-sm font-medium text-cyan-700 dark:text-teal-400">
                 Santo Domingo, RD · Limpiezas Profundas e Higienización
@@ -73,20 +102,16 @@ export default function HeroSection() {
                   href={directWhatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm sm:text-base font-medium text-slate-900 transition-colors duration-150 hover:border-slate-400 hover:bg-slate-100 dark:border-white/15 dark:bg-[#11151B] dark:text-[#F4F4F6] dark:hover:border-white/30 dark:hover:bg-[#171C24] active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400"
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm sm:text-base font-medium text-slate-900 transition-colors duration-150 hover:border-slate-400 hover:bg-slate-100 dark:border-white/15 dark:bg-[#11151B] dark:text-[#F4F4F6] dark:hover:border-white/30 dark:hover:bg-[#171C24] active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400"
                 >
-                  <MessageCircle
-                    className="h-4 w-4 shrink-0 text-cyan-700 dark:text-teal-400"
-                    aria-hidden="true"
-                  />
+                  <WhatsAppIcon />
                   <span>WhatsApp {BUSINESS_INFO.whatsappDisplay}</span>
                 </a>
               </div>
             </div>
 
             <p className="mt-6 text-xs text-slate-500 dark:text-[#8A94A6]">
-              Tarifa confirmada de referencia: Lavado de muebles 2+3 = RD$3,000 · Otras
-              categorías con cotización por confirmar.
+              Referencia: Lavado de muebles 2+3 desde RD$3,000 · Cotización rápida según servicio y zona.
             </p>
           </motion.div>
 

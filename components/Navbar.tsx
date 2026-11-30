@@ -23,7 +23,7 @@ export default function Navbar() {
         {/* Zona 1: Marca (elemento único, una sola línea) */}
         <a
           href="#inicio"
-          className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-[#F4F4F6] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400 rounded-sm"
+          className="inline-flex h-10 items-center font-display text-lg font-bold tracking-tight leading-none text-slate-900 dark:text-[#F4F4F6] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400 rounded-sm"
         >
           {BUSINESS_INFO.brandName}
         </a>
@@ -31,13 +31,13 @@ export default function Navbar() {
         {/* Zona 2: Enlaces de navegación en una sola línea (desktop) */}
         <nav
           aria-label="Navegación principal"
-          className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-[#A1A8B3]"
+          className="hidden md:flex h-10 items-center gap-6 text-sm font-medium text-slate-600 dark:text-[#A1A8B3]"
         >
           {NAV_LINKS.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="whitespace-nowrap shrink-0 py-1 text-slate-600 dark:text-[#A1A8B3] transition-colors duration-150 hover:text-slate-950 dark:hover:text-[#F4F4F6] hover:underline underline-offset-4 decoration-cyan-600/80 dark:decoration-teal-400/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400 rounded-sm"
+              className="inline-flex h-10 items-center whitespace-nowrap shrink-0 leading-none text-slate-600 dark:text-[#A1A8B3] transition-colors duration-150 hover:text-slate-950 dark:hover:text-[#F4F4F6] hover:underline underline-offset-4 decoration-cyan-600/80 dark:decoration-teal-400/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400 rounded-sm"
             >
               {link.label}
             </a>
@@ -45,12 +45,12 @@ export default function Navbar() {
         </nav>
 
         {/* Zona 3: Selector de tema + Acción principal única (+ toggle menú en móvil) */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex h-10 items-center gap-2 shrink-0">
           <ThemeToggle />
 
           <a
             href="#cotizador"
-            className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-cyan-700 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors duration-150 hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-300"
+            className="inline-flex h-10 items-center justify-center rounded-lg bg-cyan-700 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold leading-none text-white transition-colors duration-150 hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-300"
           >
             Cotizar ahora
           </a>
@@ -60,7 +60,7 @@ export default function Navbar() {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? 'Cerrar menú' : 'Abrir menú'}
-            className="inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-800 transition-colors hover:bg-slate-100 dark:border-white/10 dark:bg-transparent dark:text-[#F4F4F6] dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400"
+            className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white leading-none text-slate-800 transition-colors hover:bg-slate-100 dark:border-white/10 dark:bg-transparent dark:text-[#F4F4F6] dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
