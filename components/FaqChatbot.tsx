@@ -124,7 +124,7 @@ function ChatbotConversationPanel({
           type="text"
           value={inputText}
           onChange={(e) => onInputChange(e.target.value)}
-          placeholder="Escribe tu duda (ej: secado, alfombra, mascotas, agua)..."
+          placeholder="Escribe tu duda (secado, alfombras, mascotas)..."
           aria-label="Escribe una pregunta frecuente"
           className="min-h-[46px] flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:placeholder:text-[#64748B] dark:focus:border-teal-400 dark:focus:ring-teal-400/30"
         />
@@ -234,18 +234,11 @@ export default function FaqChatbot() {
                 de mascotas.
               </p>
 
-              {/* Resumen directo de las 6 preguntas confirmadas */}
-              <div className="mt-6 space-y-2 border-t border-slate-200 pt-5 text-xs text-slate-600 dark:border-white/10 dark:text-[#94A3B8]">
-                <p className="font-medium text-slate-900 dark:text-[#E2E6EC]">
-                  Temas cubiertos con información verificada:
+              {/* Texto de apoyo limpio invitando a interactuar */}
+              <div className="mt-6 border-t border-slate-200 pt-5 text-xs text-slate-600 dark:border-white/10 dark:text-[#94A3B8]">
+                <p className="leading-relaxed">
+                  Toca cualquiera de los accesos rápidos en el panel para leer la respuesta oficial al instante o escribe tu consulta en el buscador.
                 </p>
-                <ul className="space-y-1.5">
-                  {CONFIRMED_FAQS.map((faq, idx) => (
-                    <li key={faq.id}>
-                      0{idx + 1}. {faq.question}
-                    </li>
-                  ))}
-                </ul>
               </div>
             </div>
 

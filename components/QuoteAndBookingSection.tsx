@@ -297,7 +297,7 @@ export default function QuoteAndBookingSection({
                   >
                     {SERVICES_CATALOG.map((service) => (
                       <option key={service.id} value={service.id}>
-                        {service.number}. {service.name}
+                        {service.name}
                         {service.confirmedPrice !== null
                           ? ` (2+3 = ${formatCurrencyRD(service.confirmedPrice)})`
                           : ' (Por confirmar)'}
@@ -784,7 +784,7 @@ export default function QuoteAndBookingSection({
           </div>
 
           {/* Columna derecha: Resumen de cotización y envío a WhatsApp */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-20">
+          <aside className="lg:col-span-5">
             <div className="rounded-2xl border border-cyan-600/35 bg-white p-5 sm:p-7 shadow-sm dark:shadow-none dark:border-teal-400/35 dark:bg-[#11151B]">
               <div className="border-b border-slate-200 pb-4 dark:border-white/10">
                 <p className="text-xs font-medium text-cyan-700 dark:text-teal-400">
@@ -928,7 +928,7 @@ export default function QuoteAndBookingSection({
                 className="mt-5 inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-cyan-700 px-5 py-3 text-sm sm:text-base font-semibold text-white transition-colors duration-150 hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-300"
               >
                 <Check className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span>
+                <span className="text-center leading-snug">
                   {bookingSubmitting
                     ? 'Verificando disponibilidad...'
                     : booking.timeLabel
@@ -949,8 +949,8 @@ export default function QuoteAndBookingSection({
                     rel="noopener noreferrer"
                     className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cyan-800 dark:bg-teal-400 dark:text-[#061312] dark:hover:bg-teal-300"
                   >
-                    <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Abrir WhatsApp ({BUSINESS_INFO.whatsappDisplay})</span>
+                    <MessageCircle className="h-4 w-4 shrink-0 text-[#25D366]" aria-hidden="true" />
+                    <span className="text-center">Abrir WhatsApp ({BUSINESS_INFO.whatsappDisplay})</span>
                   </a>
                 </div>
               )}
@@ -962,8 +962,8 @@ export default function QuoteAndBookingSection({
                   rel="noopener noreferrer"
                   className="mt-2.5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-800 transition-colors hover:border-cyan-600 hover:text-cyan-800 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#CBD5E1] dark:hover:border-teal-400/50 dark:hover:text-teal-300"
                 >
-                  <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Solo consultar por WhatsApp (sin apartar horario)</span>
+                  <MessageCircle className="h-4 w-4 shrink-0 text-[#25D366]" aria-hidden="true" />
+                  <span className="text-center leading-snug">Solo consultar por WhatsApp (sin apartar horario)</span>
                 </a>
               )}
             </div>

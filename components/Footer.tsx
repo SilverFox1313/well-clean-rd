@@ -19,9 +19,6 @@ export default function Footer() {
             <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-[#94A3B8]">
               Limpiezas profundas e higienización en {BUSINESS_INFO.city}.
             </p>
-            <p className="mt-3 text-xs text-slate-500 dark:text-[#64748B]">
-              {BUSINESS_INFO.logoPlaceholderText}
-            </p>
 
             <div className="mt-4">
               <a
@@ -74,13 +71,7 @@ export default function Footer() {
             © {new Date().getUTCFullYear()} {BUSINESS_INFO.brandName}. Todos los derechos
             reservados.
           </p>
-          <div className="flex flex-wrap items-center gap-4">
-            <span>
-              Estructura modular lista para Supabase y despliegue en Vercel.
-            </span>
-            <span aria-hidden="true" className="text-slate-300 dark:text-white/20">
-              ·
-            </span>
+          <div>
             <Link
               href="/admin"
               className="text-slate-600 underline-offset-4 transition-colors hover:text-cyan-700 hover:underline dark:text-[#8A94A6] dark:hover:text-teal-300"
