@@ -61,8 +61,8 @@ function ChatbotConversationPanel({
   return (
     <div className="flex flex-col">
       {/* Botones rápidos de las 6 preguntas confirmadas */}
-      <div className="border-b border-white/10 pb-4">
-        <p className="text-xs font-medium text-[#94A3B8]">
+      <div className="border-b border-slate-200 pb-4 dark:border-white/10">
+        <p className="text-xs font-medium text-slate-600 dark:text-[#94A3B8]">
           Preguntas frecuentes confirmadas (toca una para respuesta inmediata):
         </p>
         <div className="mt-2.5 flex flex-wrap gap-2">
@@ -71,7 +71,7 @@ function ChatbotConversationPanel({
               key={faq.id}
               type="button"
               onClick={() => onSelectFaq(faq)}
-              className="min-h-[40px] rounded-xl border border-white/15 bg-[#161B22] px-3.5 py-2 text-left text-xs sm:text-sm font-medium text-[#E2E6EC] transition-colors hover:border-teal-400/60 hover:text-teal-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
+              className="min-h-[40px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-left text-xs sm:text-sm font-medium text-slate-800 transition-colors hover:border-cyan-600 hover:bg-cyan-50 hover:text-cyan-800 dark:border-white/15 dark:bg-[#161B22] dark:text-[#E2E6EC] dark:hover:border-teal-400/60 dark:hover:bg-[#161B22] dark:hover:text-teal-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400"
             >
               {faq.shortButtonLabel}
             </button>
@@ -94,8 +94,8 @@ function ChatbotConversationPanel({
             <div
               className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                 msg.sender === 'user'
-                  ? 'bg-teal-500 text-[#061312] font-medium'
-                  : 'border border-white/10 bg-[#0B0E13] text-[#E2E6EC]'
+                  ? 'bg-cyan-700 text-white font-medium dark:bg-teal-500 dark:text-[#061312]'
+                  : 'border border-slate-200 bg-slate-50 text-slate-800 dark:border-white/10 dark:bg-[#0B0E13] dark:text-[#E2E6EC]'
               }`}
             >
               <p>{msg.text}</p>
@@ -104,7 +104,7 @@ function ChatbotConversationPanel({
                   href={whatsappSupportUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-teal-500 px-3.5 py-2 text-xs font-semibold text-[#061312] transition-colors hover:bg-teal-400"
+                  className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400"
                 >
                   <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Abrir WhatsApp ({BUSINESS_INFO.whatsappDisplay})</span>
@@ -118,7 +118,7 @@ function ChatbotConversationPanel({
       {/* Buscador de duda + acceso directo a WhatsApp */}
       <form
         onSubmit={onSubmitQuery}
-        className="mt-4 flex flex-col gap-2.5 border-t border-white/10 pt-4 sm:flex-row"
+        className="mt-4 flex flex-col gap-2.5 border-t border-slate-200 pt-4 dark:border-white/10 sm:flex-row"
       >
         <input
           type="text"
@@ -126,12 +126,12 @@ function ChatbotConversationPanel({
           onChange={(e) => onInputChange(e.target.value)}
           placeholder="Escribe tu duda (ej: secado, alfombra, mascotas, agua)..."
           aria-label="Escribe una pregunta frecuente"
-          className="min-h-[46px] flex-1 rounded-xl border border-white/15 bg-[#0B0E13] px-3.5 py-2.5 text-sm text-[#F4F4F6] placeholder:text-[#64748B] focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
+          className="min-h-[46px] flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:placeholder:text-[#64748B] dark:focus:border-teal-400 dark:focus:ring-teal-400/30"
         />
         <div className="flex gap-2">
           <button
             type="submit"
-            className="inline-flex min-h-[46px] flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-xl bg-teal-500 px-4 py-2.5 text-sm font-semibold text-[#061312] transition-colors hover:bg-teal-400 whitespace-nowrap"
+            className="inline-flex min-h-[46px] flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-xl bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 whitespace-nowrap"
           >
             <Send className="h-4 w-4" aria-hidden="true" />
             <span>Consultar</span>
@@ -141,9 +141,12 @@ function ChatbotConversationPanel({
             href={whatsappSupportUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#161B22] px-4 py-2.5 text-sm font-medium text-[#F4F4F6] transition-colors hover:border-teal-400/50 whitespace-nowrap"
+            className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-900 transition-colors hover:border-cyan-600 hover:bg-slate-50 dark:border-white/15 dark:bg-[#161B22] dark:text-[#F4F4F6] dark:hover:border-teal-400/50 whitespace-nowrap"
           >
-            <MessageCircle className="h-4 w-4 text-teal-400" aria-hidden="true" />
+            <MessageCircle
+              className="h-4 w-4 text-cyan-700 dark:text-teal-400"
+              aria-hidden="true"
+            />
             <span>Atención directa</span>
           </a>
         </div>
@@ -214,26 +217,26 @@ export default function FaqChatbot() {
       {/* Sección FAQ integrada en la página */}
       <section
         id="faq"
-        className="border-b border-white/10 bg-[#090B0E] py-14 sm:py-20"
+        className="border-b border-slate-200 bg-slate-50 py-14 sm:py-20 dark:border-white/10 dark:bg-[#090B0E]"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
             <div className="lg:col-span-5">
-              <p className="text-xs sm:text-sm font-medium text-teal-400">
+              <p className="text-xs sm:text-sm font-medium text-cyan-700 dark:text-teal-400">
                 Preguntas Frecuentes · Respuesta Instantánea
               </p>
-              <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F4F4F6] text-balance">
+              <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[#F4F4F6] text-balance">
                 Resuelve tus dudas antes de agendar.
               </h2>
-              <p className="mt-3 text-sm sm:text-base text-[#A1A8B3]">
+              <p className="mt-3 text-sm sm:text-base text-slate-600 dark:text-[#A1A8B3]">
                 Consulta al instante los 6 puntos confirmados sobre tiempos de secado,
                 prevención de olores, lavado de alfombras, requisitos en el lugar y manejo
                 de mascotas.
               </p>
 
               {/* Resumen directo de las 6 preguntas confirmadas */}
-              <div className="mt-6 space-y-2 border-t border-white/10 pt-5 text-xs text-[#94A3B8]">
-                <p className="font-medium text-[#E2E6EC]">
+              <div className="mt-6 space-y-2 border-t border-slate-200 pt-5 text-xs text-slate-600 dark:border-white/10 dark:text-[#94A3B8]">
+                <p className="font-medium text-slate-900 dark:text-[#E2E6EC]">
                   Temas cubiertos con información verificada:
                 </p>
                 <ul className="space-y-1.5">
@@ -246,7 +249,7 @@ export default function FaqChatbot() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-[#11151B] p-5 sm:p-7 lg:col-span-7">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 dark:border-white/10 dark:bg-[#11151B] lg:col-span-7">
               <ChatbotConversationPanel
                 messages={messages}
                 inputText={inputText}
@@ -260,16 +263,19 @@ export default function FaqChatbot() {
         </div>
       </section>
 
-      {/* Botón flotante compacto para abrir el asistente FAQ desde cualquier sección */}
+      {/* Botón flotante compacto para abrir el asistente FAQ */}
       <div className="fixed bottom-4 right-4 z-30">
         <button
           type="button"
           onClick={() => setDrawerOpen((prev) => !prev)}
           aria-expanded={drawerOpen}
           aria-label="Abrir asistente de preguntas frecuentes"
-          className="inline-flex h-12 items-center gap-2 rounded-full border border-teal-400/40 bg-[#11151B]/95 px-4 text-sm font-semibold text-[#F4F4F6] shadow-lg shadow-black/40 backdrop-blur-md transition-colors hover:border-teal-400 hover:bg-[#171C24] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
+          className="inline-flex h-12 items-center gap-2 rounded-full border border-cyan-600/40 bg-white/95 px-4 text-sm font-semibold text-slate-900 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:border-cyan-700 hover:bg-slate-50 dark:border-teal-400/40 dark:bg-[#11151B]/95 dark:text-[#F4F4F6] dark:shadow-black/40 dark:hover:border-teal-400 dark:hover:bg-[#171C24] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400"
         >
-          <HelpCircle className="h-4 w-4 text-teal-400" aria-hidden="true" />
+          <HelpCircle
+            className="h-4 w-4 text-cyan-700 dark:text-teal-400"
+            aria-hidden="true"
+          />
           <span>FAQ Rápido</span>
         </button>
       </div>
@@ -277,7 +283,7 @@ export default function FaqChatbot() {
       {/* Panel / Bottom-sheet flotante */}
       <AnimatePresence>
         {drawerOpen && (
-          <div className="fixed inset-0 z-50 flex items-end justify-end bg-black/60 p-0 sm:p-6 backdrop-blur-xs">
+          <div className="fixed inset-0 z-50 flex items-end justify-end bg-slate-900/40 p-0 sm:p-6 dark:bg-black/60 backdrop-blur-xs">
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
@@ -286,14 +292,14 @@ export default function FaqChatbot() {
               role="dialog"
               aria-modal="true"
               aria-label="Asistente de Preguntas Frecuentes Well Clean RD"
-              className="w-full max-w-lg rounded-t-3xl sm:rounded-2xl border border-white/15 bg-[#11151B] p-5 shadow-2xl"
+              className="w-full max-w-lg rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/15 dark:bg-[#11151B]"
             >
-              <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-3 dark:border-white/10">
                 <div>
-                  <p className="font-display text-base font-bold text-[#F4F4F6]">
+                  <p className="font-display text-base font-bold text-slate-900 dark:text-[#F4F4F6]">
                     FAQ · {BUSINESS_INFO.brandName}
                   </p>
-                  <p className="text-xs text-[#94A3B8]">
+                  <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
                     Respuestas confirmadas al instante
                   </p>
                 </div>
@@ -301,7 +307,7 @@ export default function FaqChatbot() {
                   type="button"
                   onClick={() => setDrawerOpen(false)}
                   aria-label="Cerrar asistente FAQ"
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/10 text-[#CBD5E1] hover:bg-white/5"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:text-[#CBD5E1] dark:hover:bg-white/5"
                 >
                   <X className="h-5 w-5" />
                 </button>

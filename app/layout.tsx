@@ -41,6 +41,24 @@ export const metadata: Metadata = {
   },
 };
 
+const THEME_INIT_SCRIPT = `
+(function() {
+  try {
+    var saved = localStorage.getItem('wellclean_theme');
+    var theme = (saved === 'light' || saved === 'dark')
+      ? saved
+      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  } catch (e) {
+    document.documentElement.classList.add('dark');
+  }
+})();
+`;
+
 export default function RootLayout({
   children,
 }: {
@@ -49,9 +67,16 @@ export default function RootLayout({
   return (
     <html
       lang="es"
+      suppressHydrationWarning
       className={`${plusJakarta.variable} ${dmSans.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body suppressHydrationWarning className="min-h-screen bg-[#090B0E] text-[#F4F4F6] selection:bg-teal-500/30 selection:text-teal-100">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body
+        suppressHydrationWarning
+        className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#090B0E] dark:text-[#F4F4F6] selection:bg-cyan-500/25 selection:text-cyan-950 dark:selection:bg-teal-500/30 dark:selection:text-teal-100 transition-colors duration-150"
+      >
         {children}
       </body>
     </html>

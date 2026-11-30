@@ -53,7 +53,7 @@ export default function WellCleanLandingApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#090B0E] text-[#F4F4F6]">
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#090B0E] dark:text-[#F4F4F6] transition-colors duration-150">
       <Navbar />
       <main>
         <HeroSection />

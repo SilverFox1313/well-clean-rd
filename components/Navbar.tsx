@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BUSINESS_INFO } from '@/data/wellclean-config';
+import ThemeToggle from '@/components/ThemeToggle';
 
 const NAV_LINKS = [
   { href: '#servicios', label: 'Servicios' },
@@ -17,12 +18,12 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#090B0E]/90 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 dark:border-white/10 dark:bg-[#090B0E]/90 backdrop-blur-md transition-colors duration-150">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 lg:px-8">
         {/* Zona 1: Marca (elemento único, una sola línea) */}
         <a
           href="#inicio"
-          className="font-display text-lg font-bold tracking-tight text-[#F4F4F6] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 rounded-sm"
+          className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-[#F4F4F6] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400 rounded-sm"
         >
           {BUSINESS_INFO.brandName}
         </a>
@@ -30,24 +31,26 @@ export default function Navbar() {
         {/* Zona 2: Enlaces de navegación en una sola línea (desktop) */}
         <nav
           aria-label="Navegación principal"
-          className="hidden md:flex items-center gap-6 text-sm font-medium text-[#A1A8B3]"
+          className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-[#A1A8B3]"
         >
           {NAV_LINKS.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="whitespace-nowrap shrink-0 py-1 text-[#A1A8B3] transition-colors duration-150 hover:text-[#F4F4F6] hover:underline underline-offset-4 decoration-teal-400/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 rounded-sm"
+              className="whitespace-nowrap shrink-0 py-1 text-slate-600 dark:text-[#A1A8B3] transition-colors duration-150 hover:text-slate-950 dark:hover:text-[#F4F4F6] hover:underline underline-offset-4 decoration-cyan-600/80 dark:decoration-teal-400/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400 rounded-sm"
             >
               {link.label}
             </a>
           ))}
         </nav>
 
-        {/* Zona 3: Acción principal única (+ toggle en móvil) */}
+        {/* Zona 3: Selector de tema + Acción principal única (+ toggle menú en móvil) */}
         <div className="flex items-center gap-2 shrink-0">
+          <ThemeToggle />
+
           <a
             href="#cotizador"
-            className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-teal-500 px-4 py-2 text-xs sm:text-sm font-semibold text-[#061312] transition-colors duration-150 hover:bg-teal-400 active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300"
+            className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-cyan-700 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors duration-150 hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-300"
           >
             Cotizar ahora
           </a>
@@ -57,7 +60,7 @@ export default function Navbar() {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? 'Cerrar menú' : 'Abrir menú'}
-            className="inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-white/10 text-[#F4F4F6] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
+            className="inline-flex md:hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-800 transition-colors hover:bg-slate-100 dark:border-white/10 dark:bg-transparent dark:text-[#F4F4F6] dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -73,15 +76,15 @@ export default function Navbar() {
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
             aria-label="Navegación móvil"
-            className="md:hidden border-t border-white/10 bg-[#0D1015] px-4 py-3"
+            className="md:hidden border-t border-slate-200 bg-white px-4 py-3 dark:border-white/10 dark:bg-[#0D1015]"
           >
-            <div className="flex flex-col divide-y divide-white/5">
+            <div className="flex flex-col divide-y divide-slate-100 dark:divide-white/5">
               {NAV_LINKS.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
                   onClick={() => setMobileOpen(false)}
-                  className="flex min-h-[44px] items-center justify-between text-base font-medium text-[#E2E6EC] transition-colors hover:text-teal-300"
+                  className="flex min-h-[44px] items-center justify-between text-base font-medium text-slate-800 hover:text-cyan-700 dark:text-[#E2E6EC] dark:hover:text-teal-300 transition-colors"
                 >
                   <span>{link.label}</span>
                 </a>
