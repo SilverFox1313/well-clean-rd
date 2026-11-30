@@ -11,8 +11,12 @@ import type {
   TimeSlotOption,
 } from '@/types/wellclean';
 
+const CURRENCY_FORMATTER = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 2,
+});
+
 export function formatCurrencyRD(amount: number): string {
-  return `RD$${amount.toLocaleString('es-DO')}`;
+  return `RD$${CURRENCY_FORMATTER.format(amount)}`;
 }
 
 export function calculateQuote(selection: QuoteSelection): QuoteCalculation {

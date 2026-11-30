@@ -36,7 +36,7 @@ export const SERVICES_CATALOG: ServiceItem[] = [
     name: 'Lavado de Muebles',
     category: 'Tapicería y Textiles',
     shortDescription:
-      'Limpieza profunda por inyección y extracción que absorbe polvo, suciedad y exceso de humedad.',
+      'Inyección y extracción profunda sin residuos.',
     pricingStatus: 'confirmed',
     confirmedPrice: 3000,
     confirmedLabel: 'Juego 2+3 confirmado: RD$3,000',
@@ -73,7 +73,7 @@ export const SERVICES_CATALOG: ServiceItem[] = [
     name: 'Higienización de Colchones',
     category: 'Tapicería y Textiles',
     shortDescription:
-      'Desinfección profunda y extracción de ácaros, polvo acumulado y manchas con equipos de alta succión.',
+      'Desinfección y extracción profunda de ácaros y manchas.',
     pricingStatus: 'pending_confirmation',
     confirmedPrice: null,
     unitLabel: 'colchón',
@@ -92,7 +92,7 @@ export const SERVICES_CATALOG: ServiceItem[] = [
     name: 'Lavado de Alfombras',
     category: 'Tapicería y Textiles',
     shortDescription:
-      'Dos modalidades según necesidad: lavado profundo con retiro y entrega seca (7 días hábiles sin lluvias/feriados) o mantenimiento en el lugar.',
+      'Lavado profundo con retiro o mantenimiento en sitio.',
     pricingStatus: 'pending_confirmation',
     confirmedPrice: null,
     unitLabel: 'alfombra',
@@ -113,7 +113,7 @@ export const SERVICES_CATALOG: ServiceItem[] = [
     name: 'Limpieza de Cortinas',
     category: 'Tapicería y Textiles',
     shortDescription:
-      'Higienización delicada adaptada al tipo de tela, caída y sistema de instalación.',
+      'Higienización delicada según el tipo de tela e instalación.',
     pricingStatus: 'pending_confirmation',
     confirmedPrice: null,
     unitLabel: 'paño / ventana',
@@ -130,7 +130,7 @@ export const SERVICES_CATALOG: ServiceItem[] = [
     name: 'Lavado de Toldos',
     category: 'Tapicería y Textiles',
     shortDescription:
-      'Remoción de hollín, polvo ambiental y suciedad acumulada en toldos residenciales o comerciales.',
+      'Remoción de hollín, polvo y suciedad exterior.',
     pricingStatus: 'pending_confirmation',
     confirmedPrice: null,
     unitLabel: 'toldo / área',
@@ -147,7 +147,7 @@ export const SERVICES_CATALOG: ServiceItem[] = [
     name: 'Limpieza Profunda de Hogares',
     category: 'Espacios y Propiedades',
     shortDescription:
-      'Intervención integral para apartamentos y residencias enfocada en desinfección a fondo.',
+      'Desinfección integral a fondo para apartamentos y casas.',
     pricingStatus: 'pending_confirmation',
     confirmedPrice: null,
     unitLabel: 'propiedad',
@@ -164,7 +164,7 @@ export const SERVICES_CATALOG: ServiceItem[] = [
     name: 'Limpieza para Empresas',
     category: 'Espacios y Propiedades',
     shortDescription:
-      'Higienización profunda para oficinas, consultorios, locales y áreas de recepción.',
+      'Higienización profunda para oficinas, consultorios y locales.',
     pricingStatus: 'pending_confirmation',
     confirmedPrice: null,
     unitLabel: 'espacio / oficina',
@@ -181,7 +181,7 @@ export const SERVICES_CATALOG: ServiceItem[] = [
     name: 'Limpieza Post-Remodelación',
     category: 'Espacios y Propiedades',
     shortDescription:
-      'Retiro detallado de polvo fino de obra, residuos superficiales y puesta a punto para habitar.',
+      'Retiro de polvo fino de obra y puesta a punto.',
     pricingStatus: 'pending_confirmation',
     confirmedPrice: null,
     unitLabel: 'proyecto',
@@ -198,7 +198,7 @@ export const SERVICES_CATALOG: ServiceItem[] = [
     name: 'Limpieza e Higienización Airbnb',
     category: 'Espacios y Propiedades',
     shortDescription:
-      'Preparación profunda de propiedades de renta corta para mantener estándares altos entre huéspedes.',
+      'Preparación profunda entre estadías de huéspedes.',
     pricingStatus: 'pending_confirmation',
     confirmedPrice: null,
     unitLabel: 'unidad',

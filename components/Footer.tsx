@@ -58,7 +58,7 @@ export default function Footer() {
 
         <div className="mt-6 flex flex-col gap-3 text-xs text-slate-500 dark:text-[#64748B] sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © {new Date().getFullYear()} {BUSINESS_INFO.brandName}. Todos los derechos
+            © {new Date().getUTCFullYear()} {BUSINESS_INFO.brandName}. Todos los derechos
             reservados.
           </p>
           <div className="flex flex-wrap items-center gap-4">

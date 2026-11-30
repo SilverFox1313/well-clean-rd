@@ -43,7 +43,7 @@ export default function QuoteAndBookingSection({
   selection,
   onChangeSelection,
 }: QuoteAndBookingSectionProps) {
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number | null>(null);
   const [blockedSlotIds, setBlockedSlotIds] = useState<string[]>([]);
   const [holidayIsos, setHolidayIsos] = useState<string[]>([]);
   const [copiedMessage, setCopiedMessage] = useState(false);
@@ -63,11 +63,18 @@ export default function QuoteAndBookingSection({
   useEffect(() => {
     let active = true;
     const syncAvailability = async () => {
-      const snapshot = await localAvailabilityService.getSnapshot();
-      if (!active) return;
-      setNowMs(Date.now());
-      setBlockedSlotIds(snapshot.blockedSlots);
-      setHolidayIsos(snapshot.blockedDays);
+      try {
+        const snapshot = await localAvailabilityService.getSnapshot();
+        if (!active) return;
+        setBlockedSlotIds(snapshot.blockedSlots);
+        setHolidayIsos(snapshot.blockedDays);
+      } catch {
+        // Mantiene disponibilidad base si falla la red
+      } finally {
+        if (active) {
+          setNowMs(Date.now());
+        }
+      }
     };
 
     void syncAvailability();
@@ -93,12 +100,13 @@ export default function QuoteAndBookingSection({
     };
   }, []);
 
-  const upcomingDays = useMemo(
-    () => generateUpcomingDays(new Date(nowMs), 14, holidayIsos),
-    [nowMs, holidayIsos]
-  );
+  const upcomingDays = useMemo(() => {
+    if (nowMs === null) return [];
+    return generateUpcomingDays(new Date(nowMs), 14, holidayIsos);
+  }, [nowMs, holidayIsos]);
 
   const activeDay = useMemo(() => {
+    if (nowMs === null || upcomingDays.length === 0) return undefined;
     const chosen = upcomingDays.find(
       (d) => d.dateIso === selectedDateIso && !d.isClosedDay
     );
@@ -118,7 +126,7 @@ export default function QuoteAndBookingSection({
   }, [upcomingDays, selectedDateIso, nowMs, blockedSlotIds]);
 
   const daySlots = useMemo(() => {
-    if (!activeDay) return [];
+    if (!activeDay || nowMs === null) return [];
     return generateSlotsForDay(activeDay, new Date(nowMs), blockedSlotIds);
   }, [activeDay, nowMs, blockedSlotIds]);
 
@@ -646,57 +654,65 @@ export default function QuoteAndBookingSection({
                 </p>
 
                 <div className="flex gap-2 overflow-x-auto pb-2">
-                  {upcomingDays.map((day) => {
-                    const isSelected = activeDay?.dateIso === day.dateIso;
-                    return (
-                      <button
-                        key={day.dateIso}
-                        type="button"
-                        disabled={day.isClosedDay}
-                        onClick={() => {
-                          setSelectedDateIso(day.dateIso);
-                          setSelectedSlot(null);
-                        }}
-                        className={`flex min-h-[72px] min-w-[76px] shrink-0 flex-col items-center justify-center rounded-xl border px-3 py-2 text-center transition-colors ${
-                          day.isClosedDay
-                            ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 dark:border-white/5 dark:bg-[#0B0E13] dark:text-[#4B5563]'
-                            : isSelected
-                            ? 'border-cyan-700 bg-cyan-700 text-white shadow-sm dark:border-teal-400 dark:bg-teal-500 dark:text-[#061312]'
-                            : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-cyan-600 dark:border-white/10 dark:bg-[#0B0E13] dark:text-[#E2E6EC] dark:hover:border-white/30'
-                        }`}
-                      >
-                        <span
-                          className={`text-[11px] font-medium ${
-                            day.isClosedDay
-                              ? 'text-slate-400 dark:text-[#4B5563]'
-                              : isSelected
-                              ? 'text-white/90 dark:text-[#061312]'
-                              : 'text-slate-500 dark:text-[#8A94A6]'
-                          }`}
-                        >
-                          {day.dayNameShort}
-                        </span>
-                        <span className="mt-0.5 font-mono text-lg font-bold tabular-nums">
-                          {day.dayNumber}
-                        </span>
-                        <span
-                          className={`text-[10px] ${
-                            day.isClosedDay
-                              ? 'text-slate-400 dark:text-[#4B5563]'
-                              : isSelected
-                              ? 'text-white/85 dark:text-[#061312]/80'
-                              : 'text-slate-500 dark:text-[#8A94A6]'
-                          }`}
-                        >
-                          {day.isSunday
-                            ? 'Cerrado'
-                            : day.isHoliday
-                            ? 'Feriado'
-                            : day.monthShort}
-                        </span>
-                      </button>
-                    );
-                  })}
+                  {upcomingDays.length === 0
+                    ? Array.from({ length: 7 }).map((_, idx) => (
+                        <div
+                          key={idx}
+                          aria-hidden="true"
+                          className="h-[72px] min-w-[76px] shrink-0 animate-pulse rounded-xl border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-[#0B0E13]"
+                        />
+                      ))
+                    : upcomingDays.map((day) => {
+                        const isSelected = activeDay?.dateIso === day.dateIso;
+                        return (
+                          <button
+                            key={day.dateIso}
+                            type="button"
+                            disabled={day.isClosedDay}
+                            onClick={() => {
+                              setSelectedDateIso(day.dateIso);
+                              setSelectedSlot(null);
+                            }}
+                            className={`flex min-h-[72px] min-w-[76px] shrink-0 flex-col items-center justify-center rounded-xl border px-3 py-2 text-center transition-colors ${
+                              day.isClosedDay
+                                ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 dark:border-white/5 dark:bg-[#0B0E13] dark:text-[#4B5563]'
+                                : isSelected
+                                ? 'border-cyan-700 bg-cyan-700 text-white shadow-sm dark:border-teal-400 dark:bg-teal-500 dark:text-[#061312]'
+                                : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-cyan-600 dark:border-white/10 dark:bg-[#0B0E13] dark:text-[#E2E6EC] dark:hover:border-white/30'
+                            }`}
+                          >
+                            <span
+                              className={`text-[11px] font-medium ${
+                                day.isClosedDay
+                                  ? 'text-slate-400 dark:text-[#4B5563]'
+                                  : isSelected
+                                  ? 'text-white/90 dark:text-[#061312]'
+                                  : 'text-slate-500 dark:text-[#8A94A6]'
+                              }`}
+                            >
+                              {day.dayNameShort}
+                            </span>
+                            <span className="mt-0.5 font-mono text-lg font-bold tabular-nums">
+                              {day.dayNumber}
+                            </span>
+                            <span
+                              className={`text-[10px] ${
+                                day.isClosedDay
+                                  ? 'text-slate-400 dark:text-[#4B5563]'
+                                  : isSelected
+                                  ? 'text-white/85 dark:text-[#061312]/80'
+                                  : 'text-slate-500 dark:text-[#8A94A6]'
+                              }`}
+                            >
+                              {day.isSunday
+                                ? 'Cerrado'
+                                : day.isHoliday
+                                ? 'Feriado'
+                                : day.monthShort}
+                            </span>
+                          </button>
+                        );
+                      })}
                 </div>
               </div>
 
