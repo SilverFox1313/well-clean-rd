@@ -1,0 +1,6 @@
+{
+  "name": "Well Clean RD",
+  "description": "Limpiezas profundas e higienización en Santo Domingo para muebles, colchones, alfombras, cortinas, toldos, hogares, empresas, post-remodelación y Airbnb.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

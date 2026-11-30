@@ -1,0 +1,183 @@
+export type ServiceCategory = 'Tapicería y Textiles' | 'Espacios y Propiedades';
+
+export type PricingStatus = 'confirmed' | 'pending_confirmation';
+
+export interface ServiceSizeOption {
+  id: string;
+  label: string;
+  confirmedPrice: number | null; // null => Cotización por confirmar
+  note?: string;
+}
+
+export interface ServiceItem {
+  id: string;
+  number: string;
+  name: string;
+  category: ServiceCategory;
+  shortDescription: string;
+  pricingStatus: PricingStatus;
+  confirmedPrice: number | null;
+  confirmedLabel?: string;
+  unitLabel: string;
+  minDurationMinutes: number;
+  sizeOptions: ServiceSizeOption[];
+  supportsCarpetMode?: boolean;
+  supportsPetAddon: boolean;
+  operationalNote?: string;
+}
+
+export type CoverageTier = 'metropolitana' | 'traslado_adicional';
+
+export interface CoverageZone {
+  id: string;
+  name: string;
+  tier: CoverageTier;
+  transferNote: string;
+  hasExtraTransferFee: boolean;
+}
+
+export interface FaqItem {
+  id: string;
+  shortButtonLabel: string;
+  question: string;
+  answer: string;
+  keywords: string[];
+}
+
+export interface BeforeAfterItem {
+  id: string;
+  title: string;
+  serviceType: string;
+  mediaType: 'photo' | 'video';
+  locationLabel: string;
+  beforePlaceholderLabel: string;
+  afterPlaceholderLabel: string;
+  videoPlaceholderLabel?: string;
+  durationOrTurnaround: string;
+  notes: string;
+}
+
+export type CarpetWashMode = 'profundo_retiro' | 'mantenimiento_en_sitio';
+
+export interface QuoteSelection {
+  serviceId: string;
+  sizeOptionId: string;
+  quantity: number;
+  carpetMode?: CarpetWashMode;
+  hasPetStainsOrOdor: boolean;
+  zoneId: string;
+  specificSectorOrAddress: string;
+  editableCustomRate: number | null;
+  clientNotes: string;
+  clientName?: string;
+  clientPhone?: string;
+}
+
+export interface QuoteCalculation {
+  service: ServiceItem;
+  sizeOption: ServiceSizeOption;
+  zone: CoverageZone;
+  confirmedBaseTotal: number | null;
+  usingEditableDraftRate: boolean;
+  hasPendingConfirmationItems: boolean;
+  pendingReasons: string[];
+  estimatedDisplay: string;
+  transferDisplay: string;
+  petAddonDisplay: string;
+}
+
+export interface TimeSlotOption {
+  id: string; // e.g. "2026-12-01_09:00"
+  dateIso: string;
+  time24: string; // "09:00"
+  timeLabel: string; // "9:00 AM"
+  isPastMinAdvance: boolean;
+  isManuallyBlocked: boolean;
+  isAvailable: boolean;
+  unavailableReason?: string;
+}
+
+export interface DayOption {
+  dateIso: string;
+  dayNameShort: string;
+  dayNumber: string;
+  monthShort: string;
+  fullDateLabel: string;
+  isSunday: boolean;
+  isSaturday: boolean;
+  isHoliday: boolean;
+  scheduleWindowLabel: string;
+  isClosedDay: boolean;
+  closedReason?: string;
+}
+
+export interface BookingSlotSelection {
+  dateIso: string;
+  timeSlotId: string | null;
+  timeLabel: string | null;
+}
+
+export type AppointmentStatus = 'pendiente' | 'confirmada' | 'cancelada';
+
+export type AppointmentSource = 'web' | 'whatsapp' | 'instagram' | 'otro';
+
+export interface AppointmentRecord {
+  id: string;
+  createdAt: string;
+  clientName: string;
+  clientPhone: string;
+  serviceId: string;
+  serviceName: string;
+  sizeLabel: string;
+  quantity: number;
+  zoneId: string;
+  zoneName: string;
+  sectorOrAddress: string;
+  estimatedDisplay: string;
+  hasPetAddon: boolean;
+  dateIso: string; // YYYY-MM-DD
+  timeSlotId: string | null; // e.g. "2026-12-01_09:00"
+  timeLabel: string | null; // e.g. "9:00 AM"
+  status: AppointmentStatus;
+  source: AppointmentSource;
+  notes: string;
+}
+
+export interface AvailabilitySnapshot {
+  blockedSlots: string[];
+  manualBlockedSlots?: string[];
+  blockedDays: string[];
+  appointments: AppointmentRecord[];
+  storageMode?: 'supabase' | 'local';
+}
+
+/**
+ * Contrato unificado para Fase 1/2 (localStorage) y Fase 3 (Supabase).
+ * Permite gestionar bloqueos de días/horarios y citas desde `/admin` y la vista pública.
+ */
+export interface ScheduleAvailabilityProvider {
+  getSnapshot(adminToken?: string): Promise<AvailabilitySnapshot>;
+  getBlockedSlots(dateIso: string): Promise<string[]>;
+  getBlockedDays(): Promise<string[]>;
+  toggleSlotBlock(
+    slotId: string,
+    blocked: boolean,
+    adminToken?: string
+  ): Promise<void>;
+  toggleDayBlock(
+    dateIso: string,
+    blocked: boolean,
+    adminToken?: string
+  ): Promise<void>;
+  getAppointments(adminToken?: string): Promise<AppointmentRecord[]>;
+  createAppointment(
+    input: Omit<AppointmentRecord, 'id' | 'createdAt'>,
+    adminToken?: string
+  ): Promise<AppointmentRecord>;
+  updateAppointmentStatus(
+    appointmentId: string,
+    status: AppointmentStatus,
+    adminToken?: string
+  ): Promise<void>;
+}
+

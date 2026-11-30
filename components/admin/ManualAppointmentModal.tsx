@@ -1,0 +1,489 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { X } from 'lucide-react';
+import { COVERAGE_ZONES, SERVICES_CATALOG } from '@/data/wellclean-config';
+import {
+  formatCurrencyRD,
+  generateAdminSlotsForDay,
+  generateWeekDays,
+} from '@/lib/quote-logic';
+import type {
+  AppointmentRecord,
+  AppointmentSource,
+  AppointmentStatus,
+} from '@/types/wellclean';
+
+interface ManualAppointmentModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  blockedDays: string[];
+  blockedSlots: string[];
+  onCreate: (
+    input: Omit<AppointmentRecord, 'id' | 'createdAt'>
+  ) => Promise<void>;
+}
+
+export default function ManualAppointmentModal({
+  isOpen,
+  onClose,
+  blockedDays,
+  blockedSlots,
+  onCreate,
+}: ManualAppointmentModalProps) {
+  const availableDays = useMemo(() => {
+    const now = new Date();
+    const collected = [];
+    for (let w = 0; w <= 4; w++) {
+      const { days } = generateWeekDays(now, w, blockedDays);
+      collected.push(...days);
+    }
+    return collected;
+  }, [blockedDays]);
+
+  const firstOpenDay =
+    availableDays.find((d) => !d.isClosedDay) ?? availableDays[0];
+
+  const [clientName, setClientName] = useState('');
+  const [clientPhone, setClientPhone] = useState('');
+  const [source, setSource] = useState<AppointmentSource>('whatsapp');
+  const [serviceId, setServiceId] = useState(SERVICES_CATALOG[0].id);
+  const [sizeOptionId, setSizeOptionId] = useState(
+    SERVICES_CATALOG[0].sizeOptions[0].id
+  );
+  const [quantity, setQuantity] = useState(1);
+  const [zoneId, setZoneId] = useState(COVERAGE_ZONES[0].id);
+  const [sectorOrAddress, setSectorOrAddress] = useState('');
+  const [hasPetAddon, setHasPetAddon] = useState(false);
+  const [customEstimate, setCustomEstimate] = useState('');
+  const [dateIso, setDateIso] = useState(firstOpenDay?.dateIso ?? '');
+  const [selectedSlotId, setSelectedSlotId] = useState<string>('');
+  const [status, setStatus] = useState<AppointmentStatus>('confirmada');
+  const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const selectedService =
+    SERVICES_CATALOG.find((s) => s.id === serviceId) ?? SERVICES_CATALOG[0];
+  const selectedSize =
+    selectedService.sizeOptions.find((o) => o.id === sizeOptionId) ??
+    selectedService.sizeOptions[0];
+  const selectedZone =
+    COVERAGE_ZONES.find((z) => z.id === zoneId) ?? COVERAGE_ZONES[0];
+
+  const activeDayObj =
+    availableDays.find((d) => d.dateIso === dateIso) ?? firstOpenDay;
+
+  const daySlots = useMemo(() => {
+    if (!activeDayObj) return [];
+    return generateAdminSlotsForDay(activeDayObj, blockedSlots);
+  }, [activeDayObj, blockedSlots]);
+
+  if (!isOpen) return null;
+
+  const handleServiceChange = (nextId: string) => {
+    const svc = SERVICES_CATALOG.find((s) => s.id === nextId) ?? SERVICES_CATALOG[0];
+    setServiceId(svc.id);
+    setSizeOptionId(svc.sizeOptions[0].id);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clientName.trim()) {
+      setErrorMsg('Ingresa el nombre del cliente.');
+      return;
+    }
+    if (!activeDayObj) {
+      setErrorMsg('Selecciona una fecha válida.');
+      return;
+    }
+
+    const chosenSlot = daySlots.find((s) => s.id === selectedSlotId) ?? null;
+
+    let estimatedDisplay = 'Cotización por confirmar';
+    if (customEstimate.trim()) {
+      const numeric = Number(customEstimate);
+      estimatedDisplay =
+        !Number.isNaN(numeric) && numeric > 0
+          ? formatCurrencyRD(numeric)
+          : customEstimate.trim();
+    } else if (selectedSize.confirmedPrice !== null) {
+      estimatedDisplay = formatCurrencyRD(selectedSize.confirmedPrice * quantity);
+    }
+
+    setErrorMsg(null);
+    setSubmitting(true);
+    try {
+      await onCreate({
+        clientName: clientName.trim(),
+        clientPhone: clientPhone.trim(),
+        serviceId: selectedService.id,
+        serviceName: selectedService.name,
+        sizeLabel: selectedSize.label,
+        quantity,
+        zoneId: selectedZone.id,
+        zoneName: selectedZone.name,
+        sectorOrAddress: sectorOrAddress.trim(),
+        estimatedDisplay,
+        hasPetAddon,
+        dateIso: activeDayObj.dateIso,
+        timeSlotId: chosenSlot ? chosenSlot.id : null,
+        timeLabel: chosenSlot ? chosenSlot.timeLabel : null,
+        status,
+        source,
+        notes: notes.trim(),
+      });
+      setClientName('');
+      setClientPhone('');
+      setSectorOrAddress('');
+      setCustomEstimate('');
+      setSelectedSlotId('');
+      setNotes('');
+      onClose();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo registrar la cita manual.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4 backdrop-blur-xs">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Registrar cita manual"
+        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-white/15 bg-[#11151B] p-5 sm:p-6 shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-white/10 pb-4">
+          <div>
+            <h2 className="font-display text-lg font-bold text-[#F4F4F6]">
+              Registrar cita manual
+            </h2>
+            <p className="mt-0.5 text-xs text-[#94A3B8]">
+              Para reservas recibidas por WhatsApp o Instagram. Bloquea el horario al
+              instante.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar modal"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/10 text-[#CBD5E1] hover:bg-white/5"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {errorMsg && (
+            <div className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+              {errorMsg}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="manual-client-name"
+                className="block text-xs font-medium text-[#B2BAC6]"
+              >
+                Nombre del cliente *
+              </label>
+              <input
+                id="manual-client-name"
+                type="text"
+                required
+                placeholder="Ej: Carlos Pérez"
+                value={clientName}
+                onChange={(e) => setClientName(e.target.value)}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3.5 py-2 text-sm text-[#F4F4F6] focus:border-teal-400 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="manual-client-phone"
+                className="block text-xs font-medium text-[#B2BAC6]"
+              >
+                Teléfono / WhatsApp
+              </label>
+              <input
+                id="manual-client-phone"
+                type="tel"
+                placeholder="Ej: 829-555-0101"
+                value={clientPhone}
+                onChange={(e) => setClientPhone(e.target.value)}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3.5 py-2 text-sm text-[#F4F4F6] focus:border-teal-400 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label
+                htmlFor="manual-source"
+                className="block text-xs font-medium text-[#B2BAC6]"
+              >
+                Canal de origen
+              </label>
+              <select
+                id="manual-source"
+                value={source}
+                onChange={(e) => setSource(e.target.value as AppointmentSource)}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3 py-2 text-sm text-[#F4F4F6] focus:border-teal-400 focus:outline-none"
+              >
+                <option value="whatsapp">WhatsApp</option>
+                <option value="instagram">Instagram</option>
+                <option value="otro">Llamada / Otro</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="manual-status"
+                className="block text-xs font-medium text-[#B2BAC6]"
+              >
+                Estado inicial
+              </label>
+              <select
+                id="manual-status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as AppointmentStatus)}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3 py-2 text-sm text-[#F4F4F6] focus:border-teal-400 focus:outline-none"
+              >
+                <option value="confirmada">Confirmada</option>
+                <option value="pendiente">Pendiente</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="manual-qty"
+                className="block text-xs font-medium text-[#B2BAC6]"
+              >
+                Cantidad
+              </label>
+              <input
+                id="manual-qty"
+                type="number"
+                min={1}
+                max={20}
+                value={quantity}
+                onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3 py-2 font-mono text-sm tabular-nums text-[#F4F4F6] focus:border-teal-400 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="manual-service"
+                className="block text-xs font-medium text-[#B2BAC6]"
+              >
+                Servicio
+              </label>
+              <select
+                id="manual-service"
+                value={serviceId}
+                onChange={(e) => handleServiceChange(e.target.value)}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3 py-2 text-sm text-[#F4F4F6] focus:border-teal-400 focus:outline-none"
+              >
+                {SERVICES_CATALOG.map((svc) => (
+                  <option key={svc.id} value={svc.id}>
+                    {svc.number}. {svc.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="manual-size"
+                className="block text-xs font-medium text-[#B2BAC6]"
+              >
+                Tamaño / Modalidad
+              </label>
+              <select
+                id="manual-size"
+                value={sizeOptionId}
+                onChange={(e) => setSizeOptionId(e.target.value)}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3 py-2 text-sm text-[#F4F4F6] focus:border-teal-400 focus:outline-none"
+              >
+                {selectedService.sizeOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="manual-zone"
+                className="block text-xs font-medium text-[#B2BAC6]"
+              >
+                Zona de cobertura
+              </label>
+              <select
+                id="manual-zone"
+                value={zoneId}
+                onChange={(e) => setZoneId(e.target.value)}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3 py-2 text-sm text-[#F4F4F6] focus:border-teal-400 focus:outline-none"
+              >
+                {COVERAGE_ZONES.map((z) => (
+                  <option key={z.id} value={z.id}>
+                    {z.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="manual-sector"
+                className="block text-xs font-medium text-[#B2BAC6]"
+              >
+                Sector / Dirección
+              </label>
+              <input
+                id="manual-sector"
+                type="text"
+                placeholder="Ej: Naco, Calle Fantino Falco..."
+                value={sectorOrAddress}
+                onChange={(e) => setSectorOrAddress(e.target.value)}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3.5 py-2 text-sm text-[#F4F4F6] focus:border-teal-400 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="manual-date"
+                className="block text-xs font-medium text-[#B2BAC6]"
+              >
+                Fecha (Lun–Sáb, próximas 5 semanas)
+              </label>
+              <select
+                id="manual-date"
+                value={activeDayObj?.dateIso ?? ''}
+                onChange={(e) => {
+                  setDateIso(e.target.value);
+                  setSelectedSlotId('');
+                }}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3 py-2 text-sm text-[#F4F4F6] focus:border-teal-400 focus:outline-none"
+              >
+                {availableDays.map((d) => (
+                  <option key={d.dateIso} value={d.dateIso} disabled={d.isClosedDay}>
+                    {d.fullDateLabel} {d.isClosedDay ? '(Día bloqueado)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="manual-slot"
+                className="block text-xs font-medium text-[#B2BAC6]"
+              >
+                Horario a reservar y bloquear
+              </label>
+              <select
+                id="manual-slot"
+                value={selectedSlotId}
+                onChange={(e) => setSelectedSlotId(e.target.value)}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3 py-2 font-mono text-sm tabular-nums text-[#F4F4F6] focus:border-teal-400 focus:outline-none"
+              >
+                <option value="">Por definir (sin bloquear slot)</option>
+                {daySlots.map((slot) => (
+                  <option
+                    key={slot.id}
+                    value={slot.id}
+                    disabled={!slot.isAvailable}
+                  >
+                    {slot.timeLabel} {!slot.isAvailable ? '(Ocupado/Bloqueado)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="manual-estimate"
+                className="block text-xs font-medium text-[#B2BAC6]"
+              >
+                Tarifa acordada RD$ (opcional)
+              </label>
+              <input
+                id="manual-estimate"
+                type="text"
+                placeholder={
+                  selectedSize.confirmedPrice
+                    ? `Por defecto ${formatCurrencyRD(selectedSize.confirmedPrice)}`
+                    : 'Por confirmar'
+                }
+                value={customEstimate}
+                onChange={(e) => setCustomEstimate(e.target.value)}
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3.5 py-2 text-sm text-[#F4F4F6] focus:border-teal-400 focus:outline-none"
+              />
+            </div>
+
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 self-end rounded-xl border border-white/10 bg-[#0B0E13] px-3.5 py-2 text-xs text-[#E2E6EC]">
+              <input
+                type="checkbox"
+                checked={hasPetAddon}
+                onChange={(e) => setHasPetAddon(e.target.checked)}
+                className="h-4 w-4 accent-teal-500"
+              />
+              <span>Incluye extra mascotas / orina</span>
+            </label>
+          </div>
+
+          <div>
+            <label
+              htmlFor="manual-notes"
+              className="block text-xs font-medium text-[#B2BAC6]"
+            >
+              Notas internas
+            </label>
+            <textarea
+              id="manual-notes"
+              rows={2}
+              placeholder="Detalles de acceso, confirmación de agua/electricidad..."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="mt-1.5 w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3.5 py-2 text-sm text-[#F4F4F6] focus:border-teal-400 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-col-reverse gap-2.5 border-t border-white/10 pt-4 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[44px] rounded-xl border border-white/15 px-5 py-2.5 text-sm font-medium text-[#CBD5E1] hover:bg-white/5"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="min-h-[44px] rounded-xl bg-teal-500 px-6 py-2.5 text-sm font-semibold text-[#061312] hover:bg-teal-400 disabled:opacity-60"
+            >
+              {submitting ? 'Guardando...' : 'Guardar cita y bloquear horario'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

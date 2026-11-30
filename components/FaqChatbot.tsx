@@ -1,0 +1,324 @@
+'use client';
+
+import { useState } from 'react';
+import { MessageCircle, Send, X, HelpCircle } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { BUSINESS_INFO, CONFIRMED_FAQS } from '@/data/wellclean-config';
+import { buildWhatsAppUrl } from '@/lib/quote-logic';
+import type { FaqItem } from '@/types/wellclean';
+
+interface ChatMessage {
+  id: string;
+  sender: 'bot' | 'user';
+  text: string;
+  suggestWhatsapp?: boolean;
+}
+
+function findMatchingFaq(query: string): FaqItem | null {
+  const normalized = query
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  let bestMatch: FaqItem | null = null;
+  let bestScore = 0;
+
+  for (const faq of CONFIRMED_FAQS) {
+    let score = 0;
+    for (const kw of faq.keywords) {
+      const normKw = kw
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      if (normalized.includes(normKw)) {
+        score += 1;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestMatch = faq;
+    }
+  }
+
+  return bestScore > 0 ? bestMatch : null;
+}
+
+function ChatbotConversationPanel({
+  messages,
+  inputText,
+  onInputChange,
+  onSelectFaq,
+  onSubmitQuery,
+  whatsappSupportUrl,
+}: {
+  messages: ChatMessage[];
+  inputText: string;
+  onInputChange: (val: string) => void;
+  onSelectFaq: (faq: FaqItem) => void;
+  onSubmitQuery: (e: React.FormEvent) => void;
+  whatsappSupportUrl: string;
+}) {
+  return (
+    <div className="flex flex-col">
+      {/* Botones rápidos de las 6 preguntas confirmadas */}
+      <div className="border-b border-white/10 pb-4">
+        <p className="text-xs font-medium text-[#94A3B8]">
+          Preguntas frecuentes confirmadas (toca una para respuesta inmediata):
+        </p>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {CONFIRMED_FAQS.map((faq) => (
+            <button
+              key={faq.id}
+              type="button"
+              onClick={() => onSelectFaq(faq)}
+              className="min-h-[40px] rounded-xl border border-white/15 bg-[#161B22] px-3.5 py-2 text-left text-xs sm:text-sm font-medium text-[#E2E6EC] transition-colors hover:border-teal-400/60 hover:text-teal-300 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
+            >
+              {faq.shortButtonLabel}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Historial de mensajes */}
+      <div
+        aria-live="polite"
+        className="mt-4 max-h-80 space-y-3 overflow-y-auto pr-1"
+      >
+        {messages.map((msg) => (
+          <div
+            key={msg.id}
+            className={`flex flex-col ${
+              msg.sender === 'user' ? 'items-end' : 'items-start'
+            }`}
+          >
+            <div
+              className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                msg.sender === 'user'
+                  ? 'bg-teal-500 text-[#061312] font-medium'
+                  : 'border border-white/10 bg-[#0B0E13] text-[#E2E6EC]'
+              }`}
+            >
+              <p>{msg.text}</p>
+              {msg.suggestWhatsapp && (
+                <a
+                  href={whatsappSupportUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-teal-500 px-3.5 py-2 text-xs font-semibold text-[#061312] transition-colors hover:bg-teal-400"
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Abrir WhatsApp ({BUSINESS_INFO.whatsappDisplay})</span>
+                </a>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Buscador de duda + acceso directo a WhatsApp */}
+      <form
+        onSubmit={onSubmitQuery}
+        className="mt-4 flex flex-col gap-2.5 border-t border-white/10 pt-4 sm:flex-row"
+      >
+        <input
+          type="text"
+          value={inputText}
+          onChange={(e) => onInputChange(e.target.value)}
+          placeholder="Escribe tu duda (ej: secado, alfombra, mascotas, agua)..."
+          aria-label="Escribe una pregunta frecuente"
+          className="min-h-[46px] flex-1 rounded-xl border border-white/15 bg-[#0B0E13] px-3.5 py-2.5 text-sm text-[#F4F4F6] placeholder:text-[#64748B] focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
+        />
+        <div className="flex gap-2">
+          <button
+            type="submit"
+            className="inline-flex min-h-[46px] flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-xl bg-teal-500 px-4 py-2.5 text-sm font-semibold text-[#061312] transition-colors hover:bg-teal-400 whitespace-nowrap"
+          >
+            <Send className="h-4 w-4" aria-hidden="true" />
+            <span>Consultar</span>
+          </button>
+
+          <a
+            href={whatsappSupportUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#161B22] px-4 py-2.5 text-sm font-medium text-[#F4F4F6] transition-colors hover:border-teal-400/50 whitespace-nowrap"
+          >
+            <MessageCircle className="h-4 w-4 text-teal-400" aria-hidden="true" />
+            <span>Atención directa</span>
+          </a>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export default function FaqChatbot() {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [inputText, setInputText] = useState('');
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: 'welcome',
+      sender: 'bot',
+      text: 'Hola, soy el asistente de preguntas frecuentes de Well Clean RD. Selecciona cualquiera de las 6 consultas confirmadas o escribe tu duda para darte la respuesta exacta al instante.',
+    },
+  ]);
+
+  const whatsappSupportUrl = buildWhatsAppUrl(
+    `Hola ${BUSINESS_INFO.brandName}, tengo una consulta directa sobre el servicio.`
+  );
+
+  const handleSelectFaq = (faq: FaqItem) => {
+    const uid = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    setMessages((prev) => [
+      ...prev,
+      { id: `u_${uid}`, sender: 'user', text: faq.question },
+      { id: `b_${uid}`, sender: 'bot', text: faq.answer },
+    ]);
+  };
+
+  const handleSubmitQuery = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = inputText.trim();
+    if (!trimmed) return;
+
+    const uid = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const matched = findMatchingFaq(trimmed);
+
+    if (matched) {
+      setMessages((prev) => [
+        ...prev,
+        { id: `u_${uid}`, sender: 'user', text: trimmed },
+        {
+          id: `b_${uid}`,
+          sender: 'bot',
+          text: `${matched.question} — ${matched.answer}`,
+        },
+      ]);
+    } else {
+      setMessages((prev) => [
+        ...prev,
+        { id: `u_${uid}`, sender: 'user', text: trimmed },
+        {
+          id: `b_${uid}`,
+          sender: 'bot',
+          text: `Para darte información exacta sin inventar condiciones ni tarifas, un asesor de ${BUSINESS_INFO.brandName} puede atender esa consulta directamente por WhatsApp.`,
+          suggestWhatsapp: true,
+        },
+      ]);
+    }
+    setInputText('');
+  };
+
+  return (
+    <>
+      {/* Sección FAQ integrada en la página */}
+      <section
+        id="faq"
+        className="border-b border-white/10 bg-[#090B0E] py-14 sm:py-20"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+            <div className="lg:col-span-5">
+              <p className="text-xs sm:text-sm font-medium text-teal-400">
+                Preguntas Frecuentes · Respuesta Instantánea
+              </p>
+              <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F4F4F6] text-balance">
+                Resuelve tus dudas antes de agendar.
+              </h2>
+              <p className="mt-3 text-sm sm:text-base text-[#A1A8B3]">
+                Consulta al instante los 6 puntos confirmados sobre tiempos de secado,
+                prevención de olores, lavado de alfombras, requisitos en el lugar y manejo
+                de mascotas.
+              </p>
+
+              {/* Resumen directo de las 6 preguntas confirmadas */}
+              <div className="mt-6 space-y-2 border-t border-white/10 pt-5 text-xs text-[#94A3B8]">
+                <p className="font-medium text-[#E2E6EC]">
+                  Temas cubiertos con información verificada:
+                </p>
+                <ul className="space-y-1.5">
+                  {CONFIRMED_FAQS.map((faq, idx) => (
+                    <li key={faq.id}>
+                      0{idx + 1}. {faq.question}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-[#11151B] p-5 sm:p-7 lg:col-span-7">
+              <ChatbotConversationPanel
+                messages={messages}
+                inputText={inputText}
+                onInputChange={setInputText}
+                onSelectFaq={handleSelectFaq}
+                onSubmitQuery={handleSubmitQuery}
+                whatsappSupportUrl={whatsappSupportUrl}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Botón flotante compacto para abrir el asistente FAQ desde cualquier sección */}
+      <div className="fixed bottom-4 right-4 z-30">
+        <button
+          type="button"
+          onClick={() => setDrawerOpen((prev) => !prev)}
+          aria-expanded={drawerOpen}
+          aria-label="Abrir asistente de preguntas frecuentes"
+          className="inline-flex h-12 items-center gap-2 rounded-full border border-teal-400/40 bg-[#11151B]/95 px-4 text-sm font-semibold text-[#F4F4F6] shadow-lg shadow-black/40 backdrop-blur-md transition-colors hover:border-teal-400 hover:bg-[#171C24] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
+        >
+          <HelpCircle className="h-4 w-4 text-teal-400" aria-hidden="true" />
+          <span>FAQ Rápido</span>
+        </button>
+      </div>
+
+      {/* Panel / Bottom-sheet flotante */}
+      <AnimatePresence>
+        {drawerOpen && (
+          <div className="fixed inset-0 z-50 flex items-end justify-end bg-black/60 p-0 sm:p-6 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 16 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Asistente de Preguntas Frecuentes Well Clean RD"
+              className="w-full max-w-lg rounded-t-3xl sm:rounded-2xl border border-white/15 bg-[#11151B] p-5 shadow-2xl"
+            >
+              <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
+                <div>
+                  <p className="font-display text-base font-bold text-[#F4F4F6]">
+                    FAQ · {BUSINESS_INFO.brandName}
+                  </p>
+                  <p className="text-xs text-[#94A3B8]">
+                    Respuestas confirmadas al instante
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  aria-label="Cerrar asistente FAQ"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/10 text-[#CBD5E1] hover:bg-white/5"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <ChatbotConversationPanel
+                messages={messages}
+                inputText={inputText}
+                onInputChange={setInputText}
+                onSelectFaq={handleSelectFaq}
+                onSubmitQuery={handleSubmitQuery}
+                whatsappSupportUrl={whatsappSupportUrl}
+              />
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}

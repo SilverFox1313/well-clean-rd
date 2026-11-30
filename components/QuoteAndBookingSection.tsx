@@ -1,0 +1,937 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import {
+  CalendarDays,
+  Check,
+  Clock,
+  Copy,
+  Info,
+  Lock,
+  MessageCircle,
+} from 'lucide-react';
+import {
+  BUSINESS_INFO,
+  COVERAGE_ZONES,
+  SERVICES_CATALOG,
+} from '@/data/wellclean-config';
+import {
+  AVAILABILITY_UPDATED_EVENT,
+  AvailabilityConflictError,
+  localAvailabilityService,
+} from '@/lib/availability-service';
+import {
+  buildWhatsAppMessage,
+  buildWhatsAppUrl,
+  calculateQuote,
+  formatCurrencyRD,
+  generateSlotsForDay,
+  generateUpcomingDays,
+} from '@/lib/quote-logic';
+import type {
+  BookingSlotSelection,
+  CarpetWashMode,
+  QuoteSelection,
+} from '@/types/wellclean';
+
+interface QuoteAndBookingSectionProps {
+  selection: QuoteSelection;
+  onChangeSelection: (updater: (prev: QuoteSelection) => QuoteSelection) => void;
+}
+
+export default function QuoteAndBookingSection({
+  selection,
+  onChangeSelection,
+}: QuoteAndBookingSectionProps) {
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [blockedSlotIds, setBlockedSlotIds] = useState<string[]>([]);
+  const [holidayIsos, setHolidayIsos] = useState<string[]>([]);
+  const [copiedMessage, setCopiedMessage] = useState(false);
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
+  const [bookingFeedback, setBookingFeedback] = useState<string | null>(null);
+  const [confirmedWhatsappUrl, setConfirmedWhatsappUrl] = useState<string | null>(
+    null
+  );
+
+  const [selectedDateIso, setSelectedDateIso] = useState<string>('');
+  const [selectedSlot, setSelectedSlot] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const syncAvailability = async () => {
+      const snapshot = await localAvailabilityService.getSnapshot();
+      if (!active) return;
+      setNowMs(Date.now());
+      setBlockedSlotIds(snapshot.blockedSlots);
+      setHolidayIsos(snapshot.blockedDays);
+    };
+
+    void syncAvailability();
+
+    const handleExternalUpdate = () => {
+      void syncAvailability();
+    };
+
+    window.addEventListener(AVAILABILITY_UPDATED_EVENT, handleExternalUpdate);
+    window.addEventListener('storage', handleExternalUpdate);
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 60_000);
+
+    return () => {
+      active = false;
+      window.removeEventListener(
+        AVAILABILITY_UPDATED_EVENT,
+        handleExternalUpdate
+      );
+      window.removeEventListener('storage', handleExternalUpdate);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const upcomingDays = useMemo(
+    () => generateUpcomingDays(new Date(nowMs), 14, holidayIsos),
+    [nowMs, holidayIsos]
+  );
+
+  const activeDay = useMemo(() => {
+    const chosen = upcomingDays.find(
+      (d) => d.dateIso === selectedDateIso && !d.isClosedDay
+    );
+    if (chosen) return chosen;
+
+    const firstOpenWithSlot = upcomingDays.find((day) => {
+      if (day.isClosedDay) return false;
+      const slots = generateSlotsForDay(day, new Date(nowMs), blockedSlotIds);
+      return slots.some((s) => s.isAvailable);
+    });
+
+    return (
+      firstOpenWithSlot ??
+      upcomingDays.find((d) => !d.isClosedDay) ??
+      upcomingDays[0]
+    );
+  }, [upcomingDays, selectedDateIso, nowMs, blockedSlotIds]);
+
+  const daySlots = useMemo(() => {
+    if (!activeDay) return [];
+    return generateSlotsForDay(activeDay, new Date(nowMs), blockedSlotIds);
+  }, [activeDay, nowMs, blockedSlotIds]);
+
+  const booking: BookingSlotSelection = useMemo(() => {
+    if (!activeDay || !selectedSlot) {
+      return {
+        dateIso: activeDay?.dateIso ?? '',
+        timeSlotId: null,
+        timeLabel: null,
+      };
+    }
+    const validSlot = daySlots.find(
+      (s) => s.id === selectedSlot.id && s.isAvailable
+    );
+    return {
+      dateIso: activeDay.dateIso,
+      timeSlotId: validSlot ? validSlot.id : null,
+      timeLabel: validSlot ? validSlot.timeLabel : null,
+    };
+  }, [activeDay, daySlots, selectedSlot]);
+
+  const calculation = useMemo(() => calculateQuote(selection), [selection]);
+  const currentService = calculation.service;
+
+  const whatsappMessage = useMemo(
+    () =>
+      buildWhatsAppMessage({
+        selection,
+        calculation,
+        booking,
+        selectedDayLabel: activeDay?.fullDateLabel,
+      }),
+    [selection, calculation, booking, activeDay]
+  );
+
+  const whatsappUrl = useMemo(
+    () => buildWhatsAppUrl(whatsappMessage),
+    [whatsappMessage]
+  );
+
+  const handleServiceChange = (serviceId: string) => {
+    const nextService =
+      SERVICES_CATALOG.find((s) => s.id === serviceId) ?? SERVICES_CATALOG[0];
+    onChangeSelection((prev) => ({
+      ...prev,
+      serviceId: nextService.id,
+      sizeOptionId: nextService.sizeOptions[0].id,
+      carpetMode: nextService.supportsCarpetMode
+        ? prev.carpetMode ?? 'profundo_retiro'
+        : undefined,
+      hasPetStainsOrOdor: nextService.supportsPetAddon
+        ? prev.hasPetStainsOrOdor
+        : false,
+      editableCustomRate: null,
+    }));
+  };
+
+  const handleRegisterBooking = async () => {
+    if (!activeDay || bookingSubmitting) return;
+    setBookingError(null);
+    setBookingFeedback(null);
+    setConfirmedWhatsappUrl(null);
+    setBookingSubmitting(true);
+
+    const reservedWhatsappUrl = whatsappUrl;
+    const reservedTimeLabel = booking.timeLabel;
+
+    try {
+      await localAvailabilityService.createAppointment({
+        clientName: selection.clientName?.trim() || 'Cliente Web',
+        clientPhone: selection.clientPhone?.trim() || '',
+        serviceId: calculation.service.id,
+        serviceName: calculation.service.name,
+        sizeLabel: calculation.sizeOption.label,
+        quantity: selection.quantity,
+        zoneId: calculation.zone.id,
+        zoneName: calculation.zone.name,
+        sectorOrAddress: selection.specificSectorOrAddress.trim(),
+        estimatedDisplay: calculation.estimatedDisplay,
+        hasPetAddon: selection.hasPetStainsOrOdor,
+        dateIso: activeDay.dateIso,
+        timeSlotId: booking.timeSlotId,
+        timeLabel: reservedTimeLabel,
+        status: 'pendiente',
+        source: 'web',
+        notes: selection.clientNotes.trim(),
+      });
+
+      setSelectedSlot(null);
+      setConfirmedWhatsappUrl(reservedWhatsappUrl);
+      setBookingFeedback(
+        reservedTimeLabel
+          ? `Horario apartado para el ${activeDay.fullDateLabel} a las ${reservedTimeLabel}. Toca el botón de WhatsApp para enviarnos tu solicitud.`
+          : 'Solicitud registrada como pendiente de coordinar horario. Toca el botón de WhatsApp para enviarla.'
+      );
+    } catch (err) {
+      const msg =
+        err instanceof AvailabilityConflictError
+          ? err.message
+          : 'No se pudo registrar la reserva. Intenta nuevamente o escríbenos por WhatsApp.';
+      setBookingError(msg);
+      setSelectedSlot(null);
+      const snapshot = await localAvailabilityService.getSnapshot();
+      setBlockedSlotIds(snapshot.blockedSlots);
+      setHolidayIsos(snapshot.blockedDays);
+    } finally {
+      setBookingSubmitting(false);
+    }
+  };
+
+  const handleCopyMessage = async () => {
+    try {
+      await navigator.clipboard.writeText(whatsappMessage);
+      setCopiedMessage(true);
+      setTimeout(() => setCopiedMessage(false), 2200);
+    } catch {
+      // Fallback silencioso si el navegador restringe clipboard
+    }
+  };
+
+  return (
+    <section
+      id="cotizador"
+      className="border-b border-white/10 bg-[#090B0E] py-14 sm:py-20"
+    >
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="max-w-2xl">
+          <p className="text-xs sm:text-sm font-medium text-teal-400">
+            Cotizador y Agenda
+          </p>
+          <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#F4F4F6] text-balance">
+            Calcula tu estimado, elige fecha y envía tu solicitud a WhatsApp.
+          </h2>
+          <p className="mt-3 text-sm sm:text-base text-[#A1A8B3]">
+            Los horarios respetan nuestra jornada laboral, bloquean domingos y exigen al
+            menos 12 horas de anticipación.
+          </p>
+        </div>
+
+        <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+          {/* Columna izquierda: Configuración de cotización y agenda */}
+          <div className="space-y-8 lg:col-span-7">
+            {/* BLOQUE 1: Servicio y detalles */}
+            <div className="rounded-2xl border border-white/10 bg-[#11151B] p-5 sm:p-7">
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-4">
+                <h3 className="font-display text-lg font-semibold text-[#F4F4F6]">
+                  1. Servicio, tamaño y extras
+                </h3>
+                <span className="font-mono text-xs tabular-nums text-[#8A94A6]">
+                  Duración mín. {currentService.minDurationMinutes} min
+                </span>
+              </div>
+
+              <div className="mt-5 space-y-5">
+                {/* Selector de servicio */}
+                <div>
+                  <label
+                    htmlFor="quote-service"
+                    className="block text-xs font-medium text-[#B2BAC6]"
+                  >
+                    Tipo de servicio
+                  </label>
+                  <select
+                    id="quote-service"
+                    value={selection.serviceId}
+                    onChange={(e) => handleServiceChange(e.target.value)}
+                    className="mt-2 min-h-[46px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3.5 py-2.5 text-sm text-[#F4F4F6] focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
+                  >
+                    {SERVICES_CATALOG.map((service) => (
+                      <option key={service.id} value={service.id}>
+                        {service.number}. {service.name}
+                        {service.confirmedPrice !== null
+                          ? ` (2+3 = ${formatCurrencyRD(service.confirmedPrice)})`
+                          : ' (Por confirmar)'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Tamaño / configuración y cantidad */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                  <div className="sm:col-span-8">
+                    <label
+                      htmlFor="quote-size"
+                      className="block text-xs font-medium text-[#B2BAC6]"
+                    >
+                      Tamaño / Modalidad
+                    </label>
+                    <select
+                      id="quote-size"
+                      value={selection.sizeOptionId}
+                      onChange={(e) =>
+                        onChangeSelection((prev) => ({
+                          ...prev,
+                          sizeOptionId: e.target.value,
+                          editableCustomRate: null,
+                        }))
+                      }
+                      className="mt-2 min-h-[46px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3.5 py-2.5 text-sm text-[#F4F4F6] focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
+                    >
+                      {currentService.sizeOptions.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                          {opt.confirmedPrice !== null
+                            ? ` — ${formatCurrencyRD(opt.confirmedPrice)}`
+                            : ' — Por confirmar'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-4">
+                    <label
+                      htmlFor="quote-qty"
+                      className="block text-xs font-medium text-[#B2BAC6]"
+                    >
+                      Cantidad ({currentService.unitLabel})
+                    </label>
+                    <div className="mt-2 flex min-h-[46px] items-center justify-between rounded-xl border border-white/15 bg-[#0B0E13] px-2">
+                      <button
+                        type="button"
+                        aria-label="Disminuir cantidad"
+                        onClick={() =>
+                          onChangeSelection((prev) => ({
+                            ...prev,
+                            quantity: Math.max(1, prev.quantity - 1),
+                          }))
+                        }
+                        className="flex h-10 w-10 items-center justify-center rounded-lg text-lg font-medium text-[#E2E6EC] hover:bg-white/10"
+                      >
+                        -
+                      </button>
+                      <span
+                        id="quote-qty"
+                        className="font-mono text-sm font-semibold tabular-nums text-[#F4F4F6]"
+                      >
+                        {selection.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Aumentar cantidad"
+                        onClick={() =>
+                          onChangeSelection((prev) => ({
+                            ...prev,
+                            quantity: Math.min(20, prev.quantity + 1),
+                          }))
+                        }
+                        className="flex h-10 w-10 items-center justify-center rounded-lg text-lg font-medium text-[#E2E6EC] hover:bg-white/10"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Modalidad específica para alfombras */}
+                {currentService.supportsCarpetMode && (
+                  <div>
+                    <p className="text-xs font-medium text-[#B2BAC6]">
+                      Modalidad de lavado de alfombra
+                    </p>
+                    <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      {(
+                        [
+                          {
+                            id: 'profundo_retiro' as CarpetWashMode,
+                            title: 'Lavado profundo con retiro',
+                            desc: 'Se retira y se entrega lavada y seca (7 días sin dom/feriados/lluvia).',
+                          },
+                          {
+                            id: 'mantenimiento_en_sitio' as CarpetWashMode,
+                            title: 'Mantenimiento en el lugar',
+                            desc: 'Se realiza en la casa del cliente y queda húmeda (~5h secado prom.).',
+                          },
+                        ] as const
+                      ).map((mode) => {
+                        const active =
+                          (selection.carpetMode ?? 'profundo_retiro') === mode.id;
+                        return (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            onClick={() =>
+                              onChangeSelection((prev) => ({
+                                ...prev,
+                                carpetMode: mode.id,
+                              }))
+                            }
+                            className={`flex min-h-[48px] flex-col items-start rounded-xl border p-3.5 text-left transition-colors ${
+                              active
+                                ? 'border-teal-400 bg-teal-500/10 text-[#F4F4F6]'
+                                : 'border-white/10 bg-[#0B0E13] text-[#A1A8B3] hover:border-white/25'
+                            }`}
+                          >
+                            <span className="text-sm font-medium text-[#F4F4F6]">
+                              {mode.title}
+                            </span>
+                            <span className="mt-1 text-xs leading-relaxed text-[#94A3B8]">
+                              {mode.desc}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Campo editable opcional cuando el servicio/opción aún no tiene tarifa confirmada */}
+                {calculation.sizeOption.confirmedPrice === null && (
+                  <div className="rounded-xl border border-dashed border-white/20 bg-[#0B0E13] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="editable-rate"
+                        className="text-xs font-medium text-[#E2E6EC]"
+                      >
+                        Tarifa de referencia editable (opcional / pendiente de confirmación)
+                      </label>
+                      <span className="text-[11px] text-[#8A94A6]">
+                        Campo editable futuro
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-[#8A94A6]">
+                      Este servicio aún figura como &ldquo;Cotización por confirmar&rdquo;. Si ya
+                      recibiste un monto por WhatsApp o deseas probar una tarifa de
+                      referencia en RD$, ingrésala aquí:
+                    </p>
+                    <div className="mt-2.5 flex items-center gap-2">
+                      <span className="font-mono text-sm text-[#8A94A6]">RD$</span>
+                      <input
+                        id="editable-rate"
+                        type="number"
+                        min={0}
+                        step={100}
+                        placeholder="Por confirmar"
+                        value={
+                          selection.editableCustomRate !== null
+                            ? selection.editableCustomRate
+                            : ''
+                        }
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          onChangeSelection((prev) => ({
+                            ...prev,
+                            editableCustomRate: val === '' ? null : Number(val),
+                          }));
+                        }}
+                        className="min-h-[44px] w-full rounded-lg border border-white/15 bg-[#11151B] px-3 py-2 font-mono text-sm tabular-nums text-[#F4F4F6] placeholder:text-[#64748B] focus:border-teal-400 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Extra por orina y pelos de mascotas */}
+                {currentService.supportsPetAddon && (
+                  <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-[#0B0E13] p-3.5 transition-colors hover:border-white/25">
+                    <input
+                      type="checkbox"
+                      checked={selection.hasPetStainsOrOdor}
+                      onChange={(e) =>
+                        onChangeSelection((prev) => ({
+                          ...prev,
+                          hasPetStainsOrOdor: e.target.checked,
+                        }))
+                      }
+                      className="mt-0.5 h-5 w-5 shrink-0 rounded border-white/30 bg-[#11151B] accent-teal-500"
+                    />
+                    <span className="text-sm text-[#E2E6EC]">
+                      <span className="font-medium block">
+                        ¿Presenta orina o pelos de mascotas?
+                      </span>
+                      <span className="mt-0.5 block text-xs text-[#94A3B8]">
+                        Requiere productos especiales y tiene un costo adicional por
+                        confirmar.
+                      </span>
+                    </span>
+                  </label>
+                )}
+
+                {/* Zona de cobertura */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="quote-zone"
+                      className="block text-xs font-medium text-[#B2BAC6]"
+                    >
+                      Zona o provincia
+                    </label>
+                    <select
+                      id="quote-zone"
+                      value={selection.zoneId}
+                      onChange={(e) =>
+                        onChangeSelection((prev) => ({
+                          ...prev,
+                          zoneId: e.target.value,
+                        }))
+                      }
+                      className="mt-2 min-h-[46px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3.5 py-2.5 text-sm text-[#F4F4F6] focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
+                    >
+                      {COVERAGE_ZONES.map((z) => (
+                        <option key={z.id} value={z.id}>
+                          {z.name}
+                          {z.hasExtraTransferFee ? ' (+ Traslado)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="quote-sector"
+                      className="block text-xs font-medium text-[#B2BAC6]"
+                    >
+                      Sector o dirección de referencia (opcional)
+                    </label>
+                    <input
+                      id="quote-sector"
+                      type="text"
+                      placeholder="Ej: Piantini, Alma Rosa, Evaristo Morales..."
+                      value={selection.specificSectorOrAddress}
+                      onChange={(e) =>
+                        onChangeSelection((prev) => ({
+                          ...prev,
+                          specificSectorOrAddress: e.target.value,
+                        }))
+                      }
+                      className="mt-2 min-h-[46px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3.5 py-2.5 text-sm text-[#F4F4F6] placeholder:text-[#64748B] focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
+                    />
+                  </div>
+                </div>
+
+                {/* Datos de contacto del cliente */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="quote-client-name"
+                      className="block text-xs font-medium text-[#B2BAC6]"
+                    >
+                      Tu nombre (recomendado)
+                    </label>
+                    <input
+                      id="quote-client-name"
+                      type="text"
+                      placeholder="Ej: Laura Martínez"
+                      value={selection.clientName ?? ''}
+                      onChange={(e) =>
+                        onChangeSelection((prev) => ({
+                          ...prev,
+                          clientName: e.target.value,
+                        }))
+                      }
+                      className="mt-2 min-h-[46px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3.5 py-2.5 text-sm text-[#F4F4F6] placeholder:text-[#64748B] focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="quote-client-phone"
+                      className="block text-xs font-medium text-[#B2BAC6]"
+                    >
+                      Tu WhatsApp o teléfono (recomendado)
+                    </label>
+                    <input
+                      id="quote-client-phone"
+                      type="tel"
+                      placeholder="Ej: 809-555-1234"
+                      value={selection.clientPhone ?? ''}
+                      onChange={(e) =>
+                        onChangeSelection((prev) => ({
+                          ...prev,
+                          clientPhone: e.target.value,
+                        }))
+                      }
+                      className="mt-2 min-h-[46px] w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3.5 py-2.5 text-sm text-[#F4F4F6] placeholder:text-[#64748B] focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
+                    />
+                  </div>
+                </div>
+
+                {/* Notas adicionales */}
+                <div>
+                  <label
+                    htmlFor="quote-notes"
+                    className="block text-xs font-medium text-[#B2BAC6]"
+                  >
+                    Detalles de condición o manchas (opcional)
+                  </label>
+                  <textarea
+                    id="quote-notes"
+                    rows={2}
+                    placeholder="Ej: Tela lino beige, manchas puntuales en apoyabrazos, piso 4 con ascensor..."
+                    value={selection.clientNotes}
+                    onChange={(e) =>
+                      onChangeSelection((prev) => ({
+                        ...prev,
+                        clientNotes: e.target.value,
+                      }))
+                    }
+                    className="mt-2 w-full rounded-xl border border-white/15 bg-[#0B0E13] px-3.5 py-2.5 text-sm text-[#F4F4F6] placeholder:text-[#64748B] focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* BLOQUE 2: Selector de fecha y horario */}
+            <div className="rounded-2xl border border-white/10 bg-[#11151B] p-5 sm:p-7">
+              <div className="border-b border-white/10 pb-4">
+                <h3 className="font-display text-lg font-semibold text-[#F4F4F6]">
+                  2. Fecha y horario preferido
+                </h3>
+                <p className="mt-1 text-xs text-[#94A3B8]">
+                  L–V 9:00 AM–6:00 PM · Sáb 9:00 AM–1:00 PM · Mín. 12h de anticipación ·
+                  Domingos cerrados
+                </p>
+              </div>
+
+              {/* Selector horizontal de días (optimizado para pulgar) */}
+              <div className="mt-5">
+                <p className="mb-2.5 flex items-center gap-1.5 text-xs font-medium text-[#B2BAC6]">
+                  <CalendarDays className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+                  <span>Selecciona un día (próximos 14 días)</span>
+                </p>
+
+                <div className="flex gap-2 overflow-x-auto pb-2">
+                  {upcomingDays.map((day) => {
+                    const isSelected = activeDay?.dateIso === day.dateIso;
+                    return (
+                      <button
+                        key={day.dateIso}
+                        type="button"
+                        disabled={day.isClosedDay}
+                        onClick={() => {
+                          setSelectedDateIso(day.dateIso);
+                          setSelectedSlot(null);
+                        }}
+                        className={`flex min-h-[72px] min-w-[76px] shrink-0 flex-col items-center justify-center rounded-xl border px-3 py-2 text-center transition-colors ${
+                          day.isClosedDay
+                            ? 'cursor-not-allowed border-white/5 bg-[#0B0E13] text-[#4B5563]'
+                            : isSelected
+                            ? 'border-teal-400 bg-teal-500 text-[#061312]'
+                            : 'border-white/10 bg-[#0B0E13] text-[#E2E6EC] hover:border-white/30'
+                        }`}
+                      >
+                        <span
+                          className={`text-[11px] font-medium ${
+                            isSelected ? 'text-[#061312]' : 'text-[#8A94A6]'
+                          }`}
+                        >
+                          {day.dayNameShort}
+                        </span>
+                        <span className="mt-0.5 font-mono text-lg font-bold tabular-nums">
+                          {day.dayNumber}
+                        </span>
+                        <span
+                          className={`text-[10px] ${
+                            isSelected ? 'text-[#061312]/80' : 'text-[#8A94A6]'
+                          }`}
+                        >
+                          {day.isSunday
+                            ? 'Cerrado'
+                            : day.isHoliday
+                            ? 'Feriado'
+                            : day.monthShort}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Bloques horarios del día seleccionado */}
+              {activeDay && (
+                <div className="mt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]">
+                    <span className="flex items-center gap-1.5 font-medium text-[#E2E6EC]">
+                      <Clock className="h-3.5 w-3.5 text-teal-400" aria-hidden="true" />
+                      <span>
+                        Horarios para {activeDay.fullDateLabel} (
+                        {activeDay.scheduleWindowLabel})
+                      </span>
+                    </span>
+                    <span>Inicio mín. 45 min antes del cierre</span>
+                  </div>
+
+                  {activeDay.isClosedDay ? (
+                    <div className="mt-3 rounded-xl border border-white/10 bg-[#0B0E13] p-4 text-sm text-[#94A3B8]">
+                      {activeDay.closedReason}. Por favor selecciona un día entre lunes y
+                      sábado.
+                    </div>
+                  ) : (
+                    <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                      {daySlots.map((slot) => {
+                        const isSelected = booking.timeSlotId === slot.id;
+                        return (
+                          <button
+                            key={slot.id}
+                            type="button"
+                            disabled={!slot.isAvailable}
+                            onClick={() =>
+                              setSelectedSlot({
+                                id: slot.id,
+                                label: slot.timeLabel,
+                              })
+                            }
+                            title={slot.unavailableReason}
+                            className={`flex min-h-[52px] flex-col items-center justify-center rounded-xl border px-3 py-2 text-center transition-colors ${
+                              !slot.isAvailable
+                                ? 'cursor-not-allowed border-white/5 bg-[#0B0E13] text-[#4B5563]'
+                                : isSelected
+                                ? 'border-teal-400 bg-teal-500 text-[#061312]'
+                                : 'border-white/10 bg-[#0B0E13] text-[#F4F4F6] hover:border-teal-400/50'
+                            }`}
+                          >
+                            <span className="font-mono text-sm font-semibold tabular-nums">
+                              {slot.timeLabel}
+                            </span>
+                            {!slot.isAvailable && (
+                              <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] text-[#64748B]">
+                                <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                                <span>
+                                  {slot.isPastMinAdvance ? 'Mín. 12h' : 'Ocupado'}
+                                </span>
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Columna derecha: Resumen de cotización y envío a WhatsApp */}
+          <aside className="lg:col-span-5 lg:sticky lg:top-20">
+            <div className="rounded-2xl border border-teal-400/35 bg-[#11151B] p-5 sm:p-7">
+              <div className="border-b border-white/10 pb-4">
+                <p className="text-xs font-medium text-teal-400">
+                  Resumen de Solicitud
+                </p>
+                <h3 className="mt-1 font-display text-xl font-bold text-[#F4F4F6]">
+                  {calculation.service.name}
+                </h3>
+                <p className="mt-1 text-xs text-[#94A3B8]">
+                  {calculation.sizeOption.label} · Cantidad: {selection.quantity}
+                </p>
+              </div>
+
+              <dl className="mt-5 space-y-3 text-sm">
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="text-[#8A94A6]">Tarifa base</dt>
+                  <dd className="text-right font-mono font-semibold tabular-nums text-[#F4F4F6]">
+                    {calculation.confirmedBaseTotal !== null
+                      ? formatCurrencyRD(calculation.confirmedBaseTotal)
+                      : 'Por confirmar'}
+                  </dd>
+                </div>
+
+                {calculation.service.supportsPetAddon && (
+                  <div className="flex items-start justify-between gap-4">
+                    <dt className="text-[#8A94A6]">Mascotas / Orina</dt>
+                    <dd className="text-right text-xs sm:text-sm text-[#E2E6EC]">
+                      {selection.hasPetStainsOrOdor
+                        ? 'Especial (por confirmar)'
+                        : 'No incluido'}
+                    </dd>
+                  </div>
+                )}
+
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="text-[#8A94A6]">Traslado ({calculation.zone.name})</dt>
+                  <dd className="text-right text-xs sm:text-sm text-[#E2E6EC]">
+                    {calculation.transferDisplay}
+                  </dd>
+                </div>
+
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="text-[#8A94A6]">Fecha y hora</dt>
+                  <dd className="text-right font-mono text-xs sm:text-sm tabular-nums text-[#E2E6EC]">
+                    {booking.timeLabel && activeDay
+                      ? `${activeDay.dayNameShort} ${activeDay.dayNumber} ${activeDay.monthShort} · ${booking.timeLabel}`
+                      : 'Por coordinar'}
+                  </dd>
+                </div>
+
+                <div className="border-t border-white/10 pt-4">
+                  <dt className="text-xs text-[#8A94A6]">Estimado referencial</dt>
+                  <dd className="mt-1 font-display text-2xl font-bold text-teal-300">
+                    {calculation.estimatedDisplay}
+                  </dd>
+                </div>
+              </dl>
+
+              {/* Aviso transparente obligatorio */}
+              <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-white/10 bg-[#0B0E13] p-3.5 text-xs leading-relaxed text-[#A1A8B3]">
+                <Info
+                  className="mt-0.5 h-4 w-4 shrink-0 text-teal-400"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p>{BUSINESS_INFO.quoteDisclaimer}</p>
+                  {calculation.pendingReasons.length > 0 && (
+                    <ul className="mt-2 list-disc pl-4 space-y-1 text-[#94A3B8]">
+                      {calculation.pendingReasons.map((reason) => (
+                        <li key={reason}>{reason}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+
+              {/* Recordatorio de requisitos en el lugar */}
+              <div className="mt-4 rounded-xl border border-white/10 bg-[#0B0E13] p-3.5 text-xs text-[#94A3B8]">
+                <p className="font-medium text-[#E2E6EC]">
+                  Requisitos confirmados en el lugar:
+                </p>
+                <ul className="mt-1.5 space-y-1">
+                  {BUSINESS_INFO.siteRequirements.map((req) => (
+                    <li key={req}>· {req}</li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Vista previa del mensaje WhatsApp */}
+              <div className="mt-5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-[#B2BAC6]">
+                    Mensaje listo para WhatsApp ({BUSINESS_INFO.whatsappDisplay})
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleCopyMessage}
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-teal-300 hover:bg-white/5"
+                  >
+                    {copiedMessage ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Copiado</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Copiar</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <pre className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl border border-white/10 bg-[#090B0E] p-3 font-sans text-xs leading-relaxed text-[#CBD5E1]">
+                  {whatsappMessage}
+                </pre>
+              </div>
+
+              {bookingError && (
+                <div
+                  role="alert"
+                  className="mt-4 rounded-xl border border-rose-400/40 bg-rose-500/10 p-3.5 text-xs leading-relaxed text-rose-200"
+                >
+                  {bookingError}
+                </div>
+              )}
+
+              {/* Paso 1: Registrar solicitud y apartar horario en Supabase / proveedor */}
+              <button
+                type="button"
+                disabled={bookingSubmitting}
+                onClick={() => {
+                  void handleRegisterBooking();
+                }}
+                className="mt-5 inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-teal-500 px-5 py-3 text-sm sm:text-base font-semibold text-[#061312] transition-colors duration-150 hover:bg-teal-400 active:scale-[0.98] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300"
+              >
+                <Check className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span>
+                  {bookingSubmitting
+                    ? 'Verificando disponibilidad...'
+                    : booking.timeLabel
+                    ? 'Apartar horario y preparar WhatsApp'
+                    : 'Registrar solicitud y preparar WhatsApp'}
+                </span>
+              </button>
+
+              {bookingFeedback && confirmedWhatsappUrl && (
+                <div
+                  role="status"
+                  className="mt-3 space-y-3 rounded-xl border border-teal-400/40 bg-teal-500/10 p-4 text-xs leading-relaxed text-teal-100"
+                >
+                  <p>{bookingFeedback}</p>
+                  <a
+                    href={confirmedWhatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-teal-400 px-4 py-2.5 text-sm font-semibold text-[#061312] transition-colors hover:bg-teal-300"
+                  >
+                    <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Abrir WhatsApp ({BUSINESS_INFO.whatsappDisplay})</span>
+                  </a>
+                </div>
+              )}
+
+              {!confirmedWhatsappUrl && (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2.5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#0B0E13] px-4 py-2.5 text-xs sm:text-sm font-medium text-[#CBD5E1] transition-colors hover:border-teal-400/50 hover:text-teal-300"
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Solo consultar por WhatsApp (sin apartar horario)</span>
+                </a>
+              )}
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  );
+}
