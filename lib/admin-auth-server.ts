@@ -1,19 +1,10 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import type { NextRequest, NextResponse } from 'next/server';
-
-export interface ClaimedRecord {
-  salt: string;
-  hash: string;
-}
 
 export const ADMIN_SESSION_COOKIE_NAME = 'wellclean_admin_session';
 const SESSION_MAX_AGE_SECONDS = 12 * 60 * 60; // 12 horas
-const CLAIM_FILE_PATH = path.join('/tmp', '.wellclean_admin_claim.json');
 
 const globalAuthStore = globalThis as typeof globalThis & {
-  __wellcleanAdminClaim?: ClaimedRecord | null;
   __wellcleanSessionSecret?: string;
 };
 
@@ -26,47 +17,6 @@ export function getSessionSecret(): string {
       .toString('hex');
   }
   return globalAuthStore.__wellcleanSessionSecret;
-}
-
-export function getClaimedRecord(): ClaimedRecord | null {
-  if (globalAuthStore.__wellcleanAdminClaim) {
-    return globalAuthStore.__wellcleanAdminClaim;
-  }
-  try {
-    if (fs.existsSync(CLAIM_FILE_PATH)) {
-      const raw = fs.readFileSync(CLAIM_FILE_PATH, 'utf8');
-      const parsed = JSON.parse(raw) as Partial<ClaimedRecord>;
-      if (
-        typeof parsed.salt === 'string' &&
-        typeof parsed.hash === 'string'
-      ) {
-        globalAuthStore.__wellcleanAdminClaim = {
-          salt: parsed.salt,
-          hash: parsed.hash,
-        };
-        return globalAuthStore.__wellcleanAdminClaim;
-      }
-    }
-  } catch {
-    // Ignorar error de lectura temporal
-  }
-  return null;
-}
-
-export function saveClaimedRecord(record: ClaimedRecord): void {
-  globalAuthStore.__wellcleanAdminClaim = record;
-  try {
-    fs.writeFileSync(CLAIM_FILE_PATH, JSON.stringify(record), {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
-  } catch {
-    // Si el sistema de archivos es de solo lectura, permanece en memoria del servidor
-  }
-}
-
-export function hashPasscode(passcode: string, saltHex: string): string {
-  return crypto.scryptSync(passcode, saltHex, 64).toString('hex');
 }
 
 export function safeEqualStrings(a: string, b: string): boolean {

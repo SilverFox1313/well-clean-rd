@@ -550,7 +550,7 @@ export default function QuoteAndBookingSection({
                         </span>
                       </label>
                       <span className="hidden md:inline text-[11px] text-slate-500 dark:text-slate-400">
-                        Campo editable futuro
+                        Uso opcional
                       </span>
                     </div>
                     <p className="mt-1 hidden md:block text-xs text-slate-600 dark:text-slate-400">

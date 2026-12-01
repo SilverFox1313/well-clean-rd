@@ -44,19 +44,6 @@ export interface FaqItem {
   keywords: string[];
 }
 
-export interface BeforeAfterItem {
-  id: string;
-  title: string;
-  serviceType: string;
-  mediaType: 'photo' | 'video';
-  locationLabel: string;
-  beforePlaceholderLabel: string;
-  afterPlaceholderLabel: string;
-  videoPlaceholderLabel?: string;
-  durationOrTurnaround: string;
-  notes: string;
-}
-
 export type CarpetWashMode = 'profundo_retiro' | 'mantenimiento_en_sitio';
 
 export interface QuoteSelection {

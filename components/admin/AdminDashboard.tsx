@@ -38,7 +38,6 @@ type AppointmentFilter = 'hoy' | 'proximas' | 'todas';
 interface AuthState {
   loading: boolean;
   configuredViaEnv: boolean;
-  hasClaimedPasscode: boolean;
   authenticated: boolean;
 }
 
@@ -66,11 +65,9 @@ export default function AdminDashboard() {
   const [auth, setAuth] = useState<AuthState>({
     loading: true,
     configuredViaEnv: false,
-    hasClaimedPasscode: false,
     authenticated: false,
   });
   const [passcodeInput, setPasscodeInput] = useState('');
-  const [confirmPasscodeInput, setConfirmPasscodeInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
@@ -132,14 +129,12 @@ export default function AdminDashboard() {
         });
         const data = (await res.json()) as {
           configuredViaEnv?: boolean;
-          hasClaimedPasscode?: boolean;
           authenticated?: boolean;
         };
         if (!active) return;
         setAuth({
           loading: false,
           configuredViaEnv: Boolean(data.configuredViaEnv),
-          hasClaimedPasscode: Boolean(data.hasClaimedPasscode),
           authenticated: Boolean(data.authenticated),
         });
       } catch {
@@ -174,20 +169,15 @@ export default function AdminDashboard() {
     };
   }, [auth.authenticated, loadAvailabilityData]);
 
-  const handleLoginOrClaim = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
 
-    const isClaimMode = !auth.configuredViaEnv && !auth.hasClaimedPasscode;
-    if (isClaimMode) {
-      if (passcodeInput.trim().length < 6) {
-        setAuthError('La clave inicial debe tener al menos 6 caracteres.');
-        return;
-      }
-      if (passcodeInput.trim() !== confirmPasscodeInput.trim()) {
-        setAuthError('Las claves no coinciden.');
-        return;
-      }
+    if (!auth.configuredViaEnv) {
+      setAuthError(
+        'El acceso administrativo no está configurado en el servidor. Define ADMIN_PASSCODE en las variables de entorno.'
+      );
+      return;
     }
 
     setAuthSubmitting(true);
@@ -200,7 +190,6 @@ export default function AdminDashboard() {
           'X-Requested-With': 'XMLHttpRequest',
         },
         body: JSON.stringify({
-          action: isClaimMode ? 'claim' : 'login',
           passcode: passcodeInput.trim(),
         }),
       });
@@ -209,7 +198,6 @@ export default function AdminDashboard() {
         authenticated?: boolean;
         error?: string;
         configuredViaEnv?: boolean;
-        hasClaimedPasscode?: boolean;
       };
 
       if (!res.ok || !data.authenticated) {
@@ -220,11 +208,9 @@ export default function AdminDashboard() {
       setAuth({
         loading: false,
         configuredViaEnv: Boolean(data.configuredViaEnv),
-        hasClaimedPasscode: Boolean(data.hasClaimedPasscode),
         authenticated: true,
       });
       setPasscodeInput('');
-      setConfirmPasscodeInput('');
     } catch {
       setAuthError('Error de conexión al verificar la clave.');
     } finally {
@@ -360,8 +346,6 @@ export default function AdminDashboard() {
 
   // Pantalla de acceso protegido
   if (!auth.authenticated) {
-    const isClaimMode = !auth.loading && !auth.configuredViaEnv && !auth.hasClaimedPasscode;
-
     return (
       <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#06090c] dark:text-slate-100 flex flex-col transition-colors duration-150">
         <header className="border-b border-slate-200 bg-white/95 dark:border-slate-800/80 dark:bg-[#06090c]">
@@ -389,28 +373,30 @@ export default function AdminDashboard() {
             <div className="flex items-center gap-2.5 text-cyan-700 dark:text-cyan-400">
               <ShieldCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span className="text-xs font-medium">
-                {isClaimMode
-                  ? 'Configuración inicial de acceso'
-                  : 'Panel de Horarios y Citas'}
+                Panel de Horarios y Citas
               </span>
             </div>
 
             <h1 className="mt-3 font-display text-2xl font-bold text-slate-900 dark:text-slate-100">
-              {isClaimMode
-                ? 'Crea tu clave de administrador'
-                : 'Acceso administrativo'}
+              Acceso administrativo
             </h1>
 
             <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-              {isClaimMode
-                ? 'Aún no se ha definido ADMIN_PASSCODE en el entorno. Crea una clave inicial para proteger /admin mientras conectas Supabase Auth.'
-                : 'Ingresa la clave de administración para gestionar la disponibilidad semanal y las citas.'}
+              Ingresa la clave de administración para gestionar la disponibilidad semanal y las citas.
             </p>
 
             {auth.loading ? (
               <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">Verificando acceso...</p>
+            ) : !auth.configuredViaEnv ? (
+              <div
+                role="alert"
+                className="mt-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/40 dark:text-amber-200"
+              >
+                El panel administrativo requiere definir la variable{' '}
+                <code className="font-mono font-semibold">ADMIN_PASSCODE</code> en la configuración del servidor para habilitar el acceso.
+              </div>
             ) : (
-              <form onSubmit={handleLoginOrClaim} className="mt-6 space-y-4">
+              <form onSubmit={handleLogin} className="mt-6 space-y-4">
                 {authError && (
                   <div
                     role="alert"
@@ -425,13 +411,13 @@ export default function AdminDashboard() {
                     htmlFor="admin-passcode"
                     className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                   >
-                    {isClaimMode ? 'Nueva clave (mín. 6 caracteres)' : 'Clave de acceso'}
+                    Clave de acceso
                   </label>
                   <input
                     id="admin-passcode"
                     type="password"
                     required
-                    autoComplete={isClaimMode ? 'new-password' : 'current-password'}
+                    autoComplete="current-password"
                     value={passcodeInput}
                     onChange={(e) => setPasscodeInput(e.target.value)}
                     placeholder="••••••••"
@@ -439,37 +425,12 @@ export default function AdminDashboard() {
                   />
                 </div>
 
-                {isClaimMode && (
-                  <div>
-                    <label
-                      htmlFor="admin-passcode-confirm"
-                      className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-                    >
-                      Confirmar clave
-                    </label>
-                    <input
-                      id="admin-passcode-confirm"
-                      type="password"
-                      required
-                      autoComplete="new-password"
-                      value={confirmPasscodeInput}
-                      onChange={(e) => setConfirmPasscodeInput(e.target.value)}
-                      placeholder="••••••••"
-                      className="mt-1.5 min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-cyan-400 dark:focus:ring-cyan-400/25"
-                    />
-                  </div>
-                )}
-
                 <button
                   type="submit"
                   disabled={authSubmitting}
                   className="min-h-[48px] w-full rounded-xl bg-cyan-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 disabled:opacity-60"
                 >
-                  {authSubmitting
-                    ? 'Verificando...'
-                    : isClaimMode
-                    ? 'Guardar clave y entrar'
-                    : 'Entrar al panel'}
+                  {authSubmitting ? 'Verificando...' : 'Entrar al panel'}
                 </button>
               </form>
             )}
