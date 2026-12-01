@@ -1,40 +1,11 @@
 'use client';
 
 import Image from 'next/image';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarDays, Clock, Timer } from 'lucide-react';
 import { motion } from 'motion/react';
 import { BUSINESS_INFO } from '@/data/wellclean-config';
 import { buildWhatsAppUrl } from '@/lib/quote-logic';
 import heroLivingImg from '@/src/assets/images/hero_well_clean_living_1796065407632.jpg';
-
-// Cuando el logo definitivo esté listo, asigna aquí su ruta (ej. "/images/logo-wellclean.svg")
-const BRAND_LOGO_SRC: string | null = null;
-
-function BrandLogoBadge() {
-  if (BRAND_LOGO_SRC) {
-    return (
-      <div className="mb-6 inline-flex items-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={BRAND_LOGO_SRC}
-          alt={BUSINESS_INFO.brandName}
-          className="h-10 w-auto object-contain"
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="mb-6 inline-flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-xs dark:border-white/10 dark:bg-[#11151B] dark:shadow-none">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-700/10 text-cyan-700 dark:bg-teal-500/15 dark:text-teal-300">
-        <Sparkles className="h-4 w-4" aria-hidden="true" />
-      </span>
-      <span className="font-display text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-[#F4F4F6]">
-        {BUSINESS_INFO.brandName}
-      </span>
-    </div>
-  );
-}
 
 function WhatsAppIcon() {
   return (
@@ -69,8 +40,6 @@ export default function HeroSection() {
             className="flex flex-col justify-between lg:col-span-6"
           >
             <div>
-              <BrandLogoBadge />
-
               <p className="mb-3 text-xs sm:text-sm font-medium text-cyan-700 dark:text-teal-400">
                 Santo Domingo, RD · Limpiezas Profundas e Higienización
               </p>
@@ -105,7 +74,7 @@ export default function HeroSection() {
                   className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm sm:text-base font-medium text-slate-900 transition-colors duration-150 hover:border-slate-400 hover:bg-slate-100 dark:border-white/15 dark:bg-[#11151B] dark:text-[#F4F4F6] dark:hover:border-white/30 dark:hover:bg-[#171C24] active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400"
                 >
                   <WhatsAppIcon />
-                  <span>WhatsApp {BUSINESS_INFO.whatsappDisplay}</span>
+                  <span>WhatsApp</span>
                 </a>
               </div>
             </div>
@@ -140,53 +109,44 @@ export default function HeroSection() {
           </motion.div>
         </div>
 
-        {/* Franja inferior de 4 datos operativos reales confirmados */}
-        <div className="mt-10 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-white/10 dark:bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="bg-white p-5 dark:bg-[#11151B]">
-            <p className="text-xs font-medium text-slate-500 dark:text-[#8A94A6]">
-              Horario Lunes a Viernes
+        {/* Franja inferior compacta de 3 columnas (móvil y escritorio) */}
+        <div className="mt-10 grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-white/10 dark:bg-white/10">
+          <div className="flex flex-col items-center justify-center bg-white px-2 py-3.5 text-center sm:items-start sm:p-5 sm:text-left dark:bg-[#11151B]">
+            <CalendarDays
+              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-cyan-700 dark:text-teal-400"
+              aria-hidden="true"
+            />
+            <p className="mt-2 text-xs sm:text-sm font-semibold leading-tight text-slate-900 dark:text-[#F4F4F6] whitespace-nowrap">
+              Lun - Vie
             </p>
-            <p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-[#F4F4F6]">
-              9:00 AM – 6:00 PM
-            </p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-[#94A3B8]">
-              Sábados 9:00 AM – 1:00 PM
-            </p>
-          </div>
-
-          <div className="bg-white p-5 dark:bg-[#11151B]">
-            <p className="text-xs font-medium text-slate-500 dark:text-[#8A94A6]">
-              Días no laborables
-            </p>
-            <p className="mt-1.5 font-display text-base font-semibold text-slate-900 dark:text-[#F4F4F6]">
-              Domingos y feriados
-            </p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-[#94A3B8]">
-              Bloqueados en agenda
+            <p className="mt-0.5 font-mono text-[11px] sm:text-sm font-medium tabular-nums leading-tight text-slate-600 dark:text-[#94A3B8] whitespace-nowrap">
+              9am - 6pm
             </p>
           </div>
 
-          <div className="bg-white p-5 dark:bg-[#11151B]">
-            <p className="text-xs font-medium text-slate-500 dark:text-[#8A94A6]">
-              Anticipación mínima
+          <div className="flex flex-col items-center justify-center bg-white px-2 py-3.5 text-center sm:items-start sm:p-5 sm:text-left dark:bg-[#11151B]">
+            <Clock
+              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-cyan-700 dark:text-teal-400"
+              aria-hidden="true"
+            />
+            <p className="mt-2 text-xs sm:text-sm font-semibold leading-tight text-slate-900 dark:text-[#F4F4F6] whitespace-nowrap">
+              Sábados
             </p>
-            <p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-[#F4F4F6]">
-              12 horas previas
-            </p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-[#94A3B8]">
-              Sujeto a disponibilidad
+            <p className="mt-0.5 font-mono text-[11px] sm:text-sm font-medium tabular-nums leading-tight text-slate-600 dark:text-[#94A3B8] whitespace-nowrap">
+              9am - 1pm
             </p>
           </div>
 
-          <div className="bg-white p-5 dark:bg-[#11151B]">
-            <p className="text-xs font-medium text-slate-500 dark:text-[#8A94A6]">
-              Duración mínima
+          <div className="flex flex-col items-center justify-center bg-white px-2 py-3.5 text-center sm:items-start sm:p-5 sm:text-left dark:bg-[#11151B]">
+            <Timer
+              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-cyan-700 dark:text-teal-400"
+              aria-hidden="true"
+            />
+            <p className="mt-2 text-xs sm:text-sm font-semibold leading-tight text-slate-900 dark:text-[#F4F4F6] whitespace-nowrap">
+              Mínimo
             </p>
-            <p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-[#F4F4F6]">
-              45 minutos
-            </p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-[#94A3B8]">
-              Varía según el servicio
+            <p className="mt-0.5 font-mono text-[11px] sm:text-sm font-medium tabular-nums leading-tight text-slate-600 dark:text-[#94A3B8] whitespace-nowrap">
+              45 min
             </p>
           </div>
         </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Menu, Sparkles, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BUSINESS_INFO } from '@/data/wellclean-config';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -22,9 +22,12 @@ export default function Navbar() {
         {/* Zona 1: Marca (elemento único, una sola línea) */}
         <a
           href="#inicio"
-          className="inline-flex h-10 items-center font-display text-lg font-bold tracking-tight leading-none text-slate-900 dark:text-[#F4F4F6] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400 rounded-sm"
+          className="inline-flex h-10 items-center gap-2 font-display text-lg font-bold tracking-tight leading-none text-slate-900 dark:text-[#F4F4F6] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400 rounded-sm"
         >
-          {BUSINESS_INFO.brandName}
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cyan-700/10 text-cyan-700 dark:bg-teal-500/15 dark:text-teal-400">
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <span>{BUSINESS_INFO.brandName}</span>
         </a>
 
         {/* Zona 2: Enlaces de navegación en una sola línea (desktop) */}
