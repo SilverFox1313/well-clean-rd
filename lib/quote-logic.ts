@@ -411,7 +411,9 @@ export function buildWhatsAppMessage(params: {
     );
   }
 
-  lines.push(`• Zona: ${zone.name} (${calculation.transferDisplay})`);
+  const cleanZoneName =
+    zone.id === 'zona-metropolitana' ? 'Zona Metropolitana' : zone.name;
+  lines.push(`• Zona: ${cleanZoneName} (${calculation.transferDisplay})`);
 
   if (selection.specificSectorOrAddress.trim()) {
     lines.push(`• Sector / Dirección ref.: ${selection.specificSectorOrAddress.trim()}`);

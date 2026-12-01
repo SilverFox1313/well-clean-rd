@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MessageCircle, Send, X, HelpCircle } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BUSINESS_INFO, CONFIRMED_FAQS } from '@/data/wellclean-config';
@@ -157,6 +157,7 @@ function ChatbotConversationPanel({
 
 export default function FaqChatbot() {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [hideFloatingOnMobile, setHideFloatingOnMobile] = useState(false);
   const [inputText, setInputText] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -169,6 +170,22 @@ export default function FaqChatbot() {
   const whatsappSupportUrl = buildWhatsAppUrl(
     `Hola ${BUSINESS_INFO.brandName}, tengo una consulta directa sobre el servicio.`
   );
+
+  useEffect(() => {
+    const target = document.getElementById('cotizador-actions');
+    if (!target || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        setHideFloatingOnMobile(Boolean(entry?.isIntersecting));
+      },
+      { threshold: 0.05 }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
 
   const handleSelectFaq = (faq: FaqItem) => {
     const uid = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -257,7 +274,13 @@ export default function FaqChatbot() {
       </section>
 
       {/* Botón flotante compacto para abrir el asistente FAQ */}
-      <div className="fixed bottom-4 right-4 z-30">
+      <div
+        className={`fixed bottom-4 right-4 z-30 transition-all duration-150 ${
+          hideFloatingOnMobile
+            ? 'pointer-events-none translate-y-2 opacity-0 md:pointer-events-auto md:translate-y-0 md:opacity-100'
+            : 'translate-y-0 opacity-100'
+        }`}
+      >
         <button
           type="button"
           onClick={() => setDrawerOpen((prev) => !prev)}
