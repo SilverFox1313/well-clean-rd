@@ -28,7 +28,7 @@ export default function HeroSection() {
   return (
     <section
       id="inicio"
-      className="relative border-b border-slate-200 bg-slate-50 pt-8 pb-12 sm:pt-12 sm:pb-16 lg:pt-16 lg:pb-20 dark:border-white/10 dark:bg-[#090B0E]"
+      className="relative border-b border-slate-200 bg-slate-50 pt-8 pb-12 sm:pt-12 sm:pb-16 lg:pt-16 lg:pb-20 dark:border-slate-800/80 dark:bg-[#06090c]"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Bloque superior: Propuesta de valor + Fotografía principal */}
@@ -40,18 +40,18 @@ export default function HeroSection() {
             className="flex flex-col justify-between lg:col-span-6"
           >
             <div>
-              <p className="mb-3 text-xs sm:text-sm font-medium text-cyan-700 dark:text-teal-400">
+              <p className="mb-3 text-xs sm:text-sm font-medium text-cyan-700 dark:text-cyan-400">
                 Santo Domingo, RD · Limpiezas Profundas e Higienización
               </p>
 
               <h1
-                className="font-display font-bold tracking-tight text-slate-900 dark:text-[#F4F4F6] text-balance"
+                className="font-display font-bold tracking-tight text-slate-900 dark:text-slate-100 text-balance"
                 style={{ fontSize: 'clamp(2.1rem, 4.2vw, 3.6rem)', lineHeight: 1.08 }}
               >
                 Higienización profunda para tu hogar, tapicería y espacios comerciales.
               </h1>
 
-              <p className="mt-5 max-w-xl text-base sm:text-lg leading-relaxed text-slate-600 dark:text-[#B2BAC6]">
+              <p className="mt-5 max-w-xl text-base sm:text-lg leading-relaxed text-slate-600 dark:text-slate-400">
                 Lavado profesional con maquinaria de alta absorción para muebles,
                 colchones, alfombras, cortinas, toldos, hogares, empresas, limpieza
                 post-remodelación y Airbnb.
@@ -71,7 +71,7 @@ export default function HeroSection() {
                   href={directWhatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm sm:text-base font-medium text-slate-900 transition-colors duration-150 hover:border-slate-400 hover:bg-slate-100 dark:border-white/15 dark:bg-[#11151B] dark:text-[#F4F4F6] dark:hover:border-white/30 dark:hover:bg-[#171C24] active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400"
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm sm:text-base font-medium text-slate-900 transition-colors duration-150 hover:border-slate-400 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80 active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400"
                 >
                   <WhatsAppIcon />
                   <span>WhatsApp</span>
@@ -79,7 +79,7 @@ export default function HeroSection() {
               </div>
             </div>
 
-            <p className="mt-6 text-xs text-slate-500 dark:text-[#8A94A6]">
+            <p className="mt-6 text-xs text-slate-500 dark:text-slate-400">
               Referencia: Lavado de muebles 2+3 desde RD$3,000 · Cotización rápida según servicio y zona.
             </p>
           </motion.div>
@@ -89,7 +89,7 @@ export default function HeroSection() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.32, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
-            className="relative min-h-[260px] sm:min-h-[360px] lg:col-span-6 lg:min-h-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-white/10 dark:bg-[#11151B]"
+            className="relative min-h-[260px] sm:min-h-[360px] lg:col-span-6 lg:min-h-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-[#0e151b]"
           >
             <Image
               src={heroLivingImg}
@@ -110,93 +110,93 @@ export default function HeroSection() {
         </div>
 
         {/* Franja inferior compacta de 3 columnas (vista móvil) */}
-        <div className="mt-10 grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-white/10 dark:bg-white/10 md:hidden">
-          <div className="flex flex-col items-center justify-center bg-white px-2 py-3.5 text-center sm:items-start sm:p-5 sm:text-left dark:bg-[#11151B]">
+        <div className="mt-10 grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 md:hidden">
+          <div className="flex flex-col items-center justify-center bg-white px-2 py-3.5 text-center sm:items-start sm:p-5 sm:text-left dark:bg-[#0e151b]">
             <CalendarDays
-              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-cyan-700 dark:text-teal-400"
+              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-cyan-700 dark:text-cyan-400"
               aria-hidden="true"
             />
-            <p className="mt-2 text-xs sm:text-sm font-semibold leading-tight text-slate-900 dark:text-[#F4F4F6] whitespace-nowrap">
+            <p className="mt-2 text-xs sm:text-sm font-semibold leading-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
               Lun - Vie
             </p>
-            <p className="mt-0.5 font-mono text-[11px] sm:text-sm font-medium tabular-nums leading-tight text-slate-600 dark:text-[#94A3B8] whitespace-nowrap">
+            <p className="mt-0.5 font-mono text-[11px] sm:text-sm font-medium tabular-nums leading-tight text-slate-600 dark:text-slate-400 whitespace-nowrap">
               9am - 6pm
             </p>
           </div>
 
-          <div className="flex flex-col items-center justify-center bg-white px-2 py-3.5 text-center sm:items-start sm:p-5 sm:text-left dark:bg-[#11151B]">
+          <div className="flex flex-col items-center justify-center bg-white px-2 py-3.5 text-center sm:items-start sm:p-5 sm:text-left dark:bg-[#0e151b]">
             <Clock
-              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-cyan-700 dark:text-teal-400"
+              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-cyan-700 dark:text-cyan-400"
               aria-hidden="true"
             />
-            <p className="mt-2 text-xs sm:text-sm font-semibold leading-tight text-slate-900 dark:text-[#F4F4F6] whitespace-nowrap">
+            <p className="mt-2 text-xs sm:text-sm font-semibold leading-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
               Sábados
             </p>
-            <p className="mt-0.5 font-mono text-[11px] sm:text-sm font-medium tabular-nums leading-tight text-slate-600 dark:text-[#94A3B8] whitespace-nowrap">
+            <p className="mt-0.5 font-mono text-[11px] sm:text-sm font-medium tabular-nums leading-tight text-slate-600 dark:text-slate-400 whitespace-nowrap">
               9am - 1pm
             </p>
           </div>
 
-          <div className="flex flex-col items-center justify-center bg-white px-2 py-3.5 text-center sm:items-start sm:p-5 sm:text-left dark:bg-[#11151B]">
+          <div className="flex flex-col items-center justify-center bg-white px-2 py-3.5 text-center sm:items-start sm:p-5 sm:text-left dark:bg-[#0e151b]">
             <Timer
-              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-cyan-700 dark:text-teal-400"
+              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-cyan-700 dark:text-cyan-400"
               aria-hidden="true"
             />
-            <p className="mt-2 text-xs sm:text-sm font-semibold leading-tight text-slate-900 dark:text-[#F4F4F6] whitespace-nowrap">
+            <p className="mt-2 text-xs sm:text-sm font-semibold leading-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
               Mínimo
             </p>
-            <p className="mt-0.5 font-mono text-[11px] sm:text-sm font-medium tabular-nums leading-tight text-slate-600 dark:text-[#94A3B8] whitespace-nowrap">
+            <p className="mt-0.5 font-mono text-[11px] sm:text-sm font-medium tabular-nums leading-tight text-slate-600 dark:text-slate-400 whitespace-nowrap">
               45 min
             </p>
           </div>
         </div>
 
         {/* Franja inferior detallada de 4 columnas (vista escritorio) */}
-        <div className="mt-10 hidden gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-white/10 dark:bg-white/10 md:grid md:grid-cols-4">
-          <div className="bg-white p-5 dark:bg-[#11151B]">
-            <p className="text-xs font-medium text-slate-500 dark:text-[#8A94A6]">
+        <div className="mt-10 hidden gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 md:grid md:grid-cols-4">
+          <div className="bg-white p-5 dark:bg-[#0e151b]">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Horario Lunes a Viernes
             </p>
-            <p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-[#F4F4F6]">
+            <p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">
               9:00 AM - 6:00 PM
             </p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-[#94A3B8]">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
               Sábados 9:00 AM - 1:00 PM
             </p>
           </div>
 
-          <div className="bg-white p-5 dark:bg-[#11151B]">
-            <p className="text-xs font-medium text-slate-500 dark:text-[#8A94A6]">
+          <div className="bg-white p-5 dark:bg-[#0e151b]">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Días no laborables
             </p>
-            <p className="mt-1.5 font-display text-base font-semibold text-slate-900 dark:text-[#F4F4F6]">
+            <p className="mt-1.5 font-display text-base font-semibold text-slate-900 dark:text-slate-100">
               Domingos y feriados
             </p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-[#94A3B8]">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
               Bloqueados en agenda
             </p>
           </div>
 
-          <div className="bg-white p-5 dark:bg-[#11151B]">
-            <p className="text-xs font-medium text-slate-500 dark:text-[#8A94A6]">
+          <div className="bg-white p-5 dark:bg-[#0e151b]">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Anticipación mínima
             </p>
-            <p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-[#F4F4F6]">
+            <p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">
               12 horas previas
             </p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-[#94A3B8]">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
               Sujeto a disponibilidad
             </p>
           </div>
 
-          <div className="bg-white p-5 dark:bg-[#11151B]">
-            <p className="text-xs font-medium text-slate-500 dark:text-[#8A94A6]">
+          <div className="bg-white p-5 dark:bg-[#0e151b]">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Duración mínima
             </p>
-            <p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-[#F4F4F6]">
+            <p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">
               45 minutos
             </p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-[#94A3B8]">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
               Varía según el servicio
             </p>
           </div>

@@ -50,11 +50,14 @@ const THEME_INIT_SCRIPT = `
       : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
     if (theme === 'dark') {
       document.documentElement.classList.add('dark');
+      document.documentElement.style.colorScheme = 'dark';
     } else {
       document.documentElement.classList.remove('dark');
+      document.documentElement.style.colorScheme = 'light';
     }
   } catch (e) {
     document.documentElement.classList.add('dark');
+    document.documentElement.style.colorScheme = 'dark';
   }
 })();
 `;
@@ -75,7 +78,7 @@ export default function RootLayout({
       </head>
       <body
         suppressHydrationWarning
-        className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#090B0E] dark:text-[#F4F4F6] selection:bg-cyan-500/25 selection:text-cyan-950 dark:selection:bg-teal-500/30 dark:selection:text-teal-100 transition-colors duration-150"
+        className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#06090c] dark:text-slate-100 selection:bg-cyan-500/25 selection:text-cyan-950 dark:selection:bg-cyan-500/30 dark:selection:text-cyan-100 transition-colors duration-150"
       >
         {children}
       </body>

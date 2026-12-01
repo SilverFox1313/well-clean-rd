@@ -143,31 +143,31 @@ export default function CoverageSection({
   };
 
   const neutralProvinceClass =
-    'fill-white stroke-slate-300 dark:fill-slate-800/60 dark:stroke-slate-700';
+    'fill-white stroke-slate-300 dark:fill-slate-800/75 dark:stroke-slate-700';
 
   return (
     <section
       id="cobertura"
-      className="border-b border-slate-200 bg-slate-50 py-9 md:py-20 dark:border-white/10 dark:bg-[#090B0E]"
+      className="border-b border-slate-200 bg-slate-50 py-9 md:py-20 dark:border-slate-800/80 dark:bg-[#06090c]"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Encabezado alineado a la izquierda */}
         <div className="flex flex-col gap-3 md:gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
-            <p className="text-xs sm:text-sm font-medium text-cyan-700 dark:text-teal-400">
+            <p className="text-xs sm:text-sm font-medium text-cyan-700 dark:text-cyan-400">
               Cobertura Geográfica
             </p>
-            <h2 className="mt-1 md:mt-1.5 font-display text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-[#F4F4F6] text-balance">
+            <h2 className="mt-1 md:mt-1.5 font-display text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 text-balance">
               Cobertura en Santo Domingo y zonas con traslado adicional.
             </h2>
-            <p className="mt-2 hidden md:block text-sm sm:text-base text-slate-600 dark:text-[#A1A8B3]">
+            <p className="mt-2 hidden md:block text-sm sm:text-base text-slate-600 dark:text-slate-400">
               Haz clic o toca cualquier región iluminada del mapa para ver su
               condición de traslado y seleccionarla en el cotizador.
             </p>
           </div>
 
           {/* Leyenda mínima de solo 2 indicadores */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 md:gap-5 text-xs sm:text-sm text-slate-700 dark:text-[#CBD5E1] shrink-0">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 md:gap-5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 shrink-0">
             <div className="flex items-center gap-1.5 md:gap-2">
               <span
                 aria-hidden="true"
@@ -188,7 +188,7 @@ export default function CoverageSection({
         {/* Mapa SVG interactivo + Tarjeta/Tooltip de zona seleccionada */}
         <div className="mt-4 md:mt-8 grid grid-cols-1 gap-3 md:gap-6 lg:grid-cols-12 lg:items-start">
           {/* Mapa SVG de República Dominicana */}
-          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100/75 p-2 md:p-5 lg:col-span-8 dark:border-white/10 dark:bg-[#0D1117]">
+          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100/75 p-2 md:p-5 lg:col-span-8 dark:border-slate-800 dark:bg-[#0e151b]">
             <svg
               viewBox="0 0 800 515"
               role="img"
@@ -419,7 +419,7 @@ export default function CoverageSection({
                     textAnchor="middle"
                     className={
                       item.isCoastCallout
-                        ? 'fill-slate-700 dark:fill-slate-300 text-[10px] font-semibold'
+                        ? 'fill-slate-700 dark:fill-slate-200 text-[10px] font-semibold'
                         : 'fill-slate-900 dark:fill-slate-950 text-[10px] font-semibold'
                     }
                   >
@@ -435,7 +435,7 @@ export default function CoverageSection({
                 x2="386"
                 y2="390"
                 strokeDasharray="4 4"
-                className="stroke-cyan-700/45 dark:stroke-teal-400/45"
+                className="stroke-cyan-700/45 dark:stroke-cyan-400/45"
                 strokeWidth="1.25"
               />
               <line
@@ -444,7 +444,7 @@ export default function CoverageSection({
                 x2="758"
                 y2="390"
                 strokeDasharray="4 4"
-                className="stroke-cyan-700/45 dark:stroke-teal-400/45"
+                className="stroke-cyan-700/45 dark:stroke-cyan-400/45"
                 strokeWidth="1.25"
               />
 
@@ -456,13 +456,13 @@ export default function CoverageSection({
                   width="372"
                   height="110"
                   rx="14"
-                  className="fill-white/95 stroke-slate-300 dark:fill-[#11151B]/95 dark:stroke-white/15"
+                  className="fill-white/95 stroke-slate-300 dark:fill-[#091016]/95 dark:stroke-slate-700"
                   strokeWidth="1.25"
                 />
                 <text
                   x="400"
                   y="408"
-                  className="fill-slate-600 dark:fill-[#94A3B8] text-[11px] font-semibold"
+                  className="fill-slate-600 dark:fill-slate-400 text-[11px] font-semibold"
                 >
                   Detalle Gran Santo Domingo y costa este cercana
                 </text>
@@ -520,7 +520,7 @@ export default function CoverageSection({
           </div>
 
           {/* Barra compacta de zona seleccionada (vista móvil) */}
-          <div className="block md:hidden rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-white/10 dark:bg-[#11151B]">
+          <div className="block md:hidden rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#0e151b]">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex items-start gap-1.5">
@@ -528,11 +528,11 @@ export default function CoverageSection({
                     className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
                       activeZone.hasExtraTransferFee
                         ? 'text-amber-600 dark:text-amber-300'
-                        : 'text-cyan-700 dark:text-teal-400'
+                        : 'text-cyan-700 dark:text-cyan-400'
                     }`}
                     aria-hidden="true"
                   />
-                  <span className="break-words font-display text-sm font-bold leading-snug text-slate-900 dark:text-[#F4F4F6]">
+                  <span className="break-words font-display text-sm font-bold leading-snug text-slate-900 dark:text-slate-100">
                     {displayZoneName}
                   </span>
                 </div>
@@ -540,7 +540,7 @@ export default function CoverageSection({
                   className={`mt-0.5 pl-5 text-xs font-medium leading-snug ${
                     activeZone.hasExtraTransferFee
                       ? 'text-amber-700 dark:text-amber-300'
-                      : 'text-cyan-700 dark:text-teal-300'
+                      : 'text-cyan-700 dark:text-cyan-300'
                   }`}
                 >
                   {activeZone.hasExtraTransferFee
@@ -561,13 +561,13 @@ export default function CoverageSection({
           </div>
 
           {/* Tarjeta / Tooltip limpia de la zona activa (vista escritorio) */}
-          <aside className="hidden md:block lg:col-span-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#11151B]">
+          <aside className="hidden md:block lg:col-span-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#0e151b]">
             <div className="flex items-center gap-2 text-xs font-medium">
               <MapPin
                 className={`h-4 w-4 shrink-0 ${
                   activeZone.hasExtraTransferFee
                     ? 'text-amber-600 dark:text-amber-300'
-                    : 'text-cyan-700 dark:text-teal-400'
+                    : 'text-cyan-700 dark:text-cyan-400'
                 }`}
                 aria-hidden="true"
               />
@@ -575,7 +575,7 @@ export default function CoverageSection({
                 className={
                   activeZone.hasExtraTransferFee
                     ? 'text-amber-700 dark:text-amber-300'
-                    : 'text-cyan-700 dark:text-teal-300'
+                    : 'text-cyan-700 dark:text-cyan-300'
                 }
               >
                 {activeZone.hasExtraTransferFee
@@ -584,18 +584,18 @@ export default function CoverageSection({
               </span>
             </div>
 
-            <h3 className="mt-3 break-words font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[#F4F4F6]">
+            <h3 className="mt-3 break-words font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
               {displayZoneName}
             </h3>
 
-            <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-[#B2BAC6]">
+            <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
               {activeZone.hasExtraTransferFee
                 ? 'Esta zona cuenta con recargo adicional por traslado. El monto final se confirma por WhatsApp según la dirección exacta.'
                 : 'Traslado incluido sin costo adicional (RD$0) dentro de nuestra cobertura metropolitana principal.'}
             </p>
 
-            <div className="mt-5 border-t border-slate-200 pt-4 text-xs text-slate-600 dark:border-white/10 dark:text-[#94A3B8]">
-              <p className="font-medium text-slate-800 dark:text-[#E2E6EC]">
+            <div className="mt-5 border-t border-slate-200 pt-4 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
+              <p className="font-medium text-slate-800 dark:text-slate-200">
                 Condición de traslado:{' '}
                 <span className="font-mono">
                   {activeZone.hasExtraTransferFee

@@ -335,12 +335,12 @@ export default function AdminDashboard() {
     const isClaimMode = !auth.loading && !auth.configuredViaEnv && !auth.hasClaimedPasscode;
 
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#090B0E] dark:text-[#F4F4F6] flex flex-col transition-colors duration-150">
-        <header className="border-b border-slate-200 bg-white/95 dark:border-white/10 dark:bg-[#090B0E]">
+      <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#06090c] dark:text-slate-100 flex flex-col transition-colors duration-150">
+        <header className="border-b border-slate-200 bg-white/95 dark:border-slate-800/80 dark:bg-[#06090c]">
           <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6">
             <Link
               href="/"
-              className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-[#F4F4F6] whitespace-nowrap shrink-0"
+              className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
             >
               {BUSINESS_INFO.brandName}
             </Link>
@@ -348,7 +348,7 @@ export default function AdminDashboard() {
               <ThemeToggle />
               <Link
                 href="/"
-                className="text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-950 dark:text-[#A1A8B3] dark:hover:text-[#F4F4F6] whitespace-nowrap shrink-0"
+                className="text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-100 whitespace-nowrap shrink-0"
               >
                 Volver al sitio público
               </Link>
@@ -357,8 +357,8 @@ export default function AdminDashboard() {
         </header>
 
         <main className="flex flex-1 items-center justify-center px-4 py-12">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-sm dark:shadow-none dark:border-white/10 dark:bg-[#11151B] p-6 sm:p-8">
-            <div className="flex items-center gap-2.5 text-cyan-700 dark:text-teal-400">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-sm dark:shadow-none dark:border-slate-800 dark:bg-[#0e151b] p-6 sm:p-8">
+            <div className="flex items-center gap-2.5 text-cyan-700 dark:text-cyan-400">
               <ShieldCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span className="text-xs font-medium">
                 {isClaimMode
@@ -367,26 +367,26 @@ export default function AdminDashboard() {
               </span>
             </div>
 
-            <h1 className="mt-3 font-display text-2xl font-bold text-slate-900 dark:text-[#F4F4F6]">
+            <h1 className="mt-3 font-display text-2xl font-bold text-slate-900 dark:text-slate-100">
               {isClaimMode
                 ? 'Crea tu clave de administrador'
                 : 'Acceso administrativo'}
             </h1>
 
-            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-[#A1A8B3]">
+            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
               {isClaimMode
                 ? 'Aún no se ha definido ADMIN_PASSCODE en el entorno. Crea una clave inicial para proteger /admin mientras conectas Supabase Auth.'
                 : 'Ingresa la clave de administración para gestionar la disponibilidad semanal y las citas.'}
             </p>
 
             {auth.loading ? (
-              <p className="mt-6 text-sm text-slate-500 dark:text-[#8A94A6]">Verificando acceso...</p>
+              <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">Verificando acceso...</p>
             ) : (
               <form onSubmit={handleLoginOrClaim} className="mt-6 space-y-4">
                 {authError && (
                   <div
                     role="alert"
-                    className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-400/40 dark:bg-rose-500/10 dark:text-rose-200"
+                    className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-500/35 dark:bg-rose-950/40 dark:text-rose-200"
                   >
                     {authError}
                   </div>
@@ -395,7 +395,7 @@ export default function AdminDashboard() {
                 <div>
                   <label
                     htmlFor="admin-passcode"
-                    className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+                    className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                   >
                     {isClaimMode ? 'Nueva clave (mín. 6 caracteres)' : 'Clave de acceso'}
                   </label>
@@ -407,7 +407,7 @@ export default function AdminDashboard() {
                     value={passcodeInput}
                     onChange={(e) => setPasscodeInput(e.target.value)}
                     placeholder="••••••••"
-                    className="mt-1.5 min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:placeholder:text-[#64748B] dark:focus:border-teal-400 dark:focus:ring-teal-400/30"
+                    className="mt-1.5 min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-cyan-400 dark:focus:ring-cyan-400/25"
                   />
                 </div>
 
@@ -415,7 +415,7 @@ export default function AdminDashboard() {
                   <div>
                     <label
                       htmlFor="admin-passcode-confirm"
-                      className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+                      className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                     >
                       Confirmar clave
                     </label>
@@ -427,7 +427,7 @@ export default function AdminDashboard() {
                       value={confirmPasscodeInput}
                       onChange={(e) => setConfirmPasscodeInput(e.target.value)}
                       placeholder="••••••••"
-                      className="mt-1.5 min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:placeholder:text-[#64748B] dark:focus:border-teal-400 dark:focus:ring-teal-400/30"
+                      className="mt-1.5 min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-cyan-400 dark:focus:ring-cyan-400/25"
                     />
                   </div>
                 )}
@@ -452,25 +452,25 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#090B0E] dark:text-[#F4F4F6] transition-colors duration-150">
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#06090c] dark:text-slate-100 transition-colors duration-150">
       {/* Top Bar de administración (contrato 3 zonas) */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 dark:border-white/10 dark:bg-[#090B0E]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 dark:border-slate-800/80 dark:bg-[#06090c]/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 sm:gap-6 px-4 sm:px-6 lg:px-8">
           <Link
             href="/admin"
-            className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-[#F4F4F6] whitespace-nowrap shrink-0"
+            className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
           >
             {BUSINESS_INFO.brandName}
           </Link>
 
-          <nav className="hidden sm:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-[#A1A8B3]">
+          <nav className="hidden sm:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-400">
             <button
               type="button"
               onClick={() => setActiveTab('disponibilidad')}
               className={`whitespace-nowrap shrink-0 transition-colors ${
                 activeTab === 'disponibilidad'
-                  ? 'text-cyan-700 font-semibold dark:text-teal-300'
-                  : 'hover:text-slate-950 dark:hover:text-[#F4F4F6]'
+                  ? 'text-cyan-700 font-semibold dark:text-cyan-300'
+                  : 'hover:text-slate-950 dark:hover:text-slate-100'
               }`}
             >
               Disponibilidad
@@ -480,15 +480,15 @@ export default function AdminDashboard() {
               onClick={() => setActiveTab('citas')}
               className={`whitespace-nowrap shrink-0 transition-colors ${
                 activeTab === 'citas'
-                  ? 'text-cyan-700 font-semibold dark:text-teal-300'
-                  : 'hover:text-slate-950 dark:hover:text-[#F4F4F6]'
+                  ? 'text-cyan-700 font-semibold dark:text-cyan-300'
+                  : 'hover:text-slate-950 dark:hover:text-slate-100'
               }`}
             >
               Citas ({appointments.length})
             </button>
             <Link
               href="/"
-              className="whitespace-nowrap shrink-0 hover:text-slate-950 dark:hover:text-[#F4F4F6]"
+              className="whitespace-nowrap shrink-0 hover:text-slate-950 dark:hover:text-slate-100"
             >
               Sitio público
             </Link>
@@ -500,7 +500,7 @@ export default function AdminDashboard() {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-[#11151B] dark:text-[#E2E6EC] dark:hover:border-white/30 dark:hover:bg-[#171C24] whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80 whitespace-nowrap shrink-0"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span>Cerrar sesión</span>
@@ -513,13 +513,13 @@ export default function AdminDashboard() {
         {/* Encabezado y botón principal Registrar cita manual */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-medium text-cyan-700 dark:text-teal-400">
+            <p className="text-xs font-medium text-cyan-700 dark:text-cyan-400">
               Panel de Control ·{' '}
               {storageMode === 'supabase'
                 ? 'Conectado a Supabase'
                 : 'Modo local (respaldo sin variables Supabase)'}
             </p>
-            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[#F4F4F6]">
+            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Horarios y Agenda de Citas
             </h1>
           </div>
@@ -537,35 +537,35 @@ export default function AdminDashboard() {
         {adminActionError && (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-400/40 dark:bg-rose-500/10 dark:text-rose-200"
+            className="mt-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-500/35 dark:bg-rose-950/40 dark:text-rose-200"
           >
             {adminActionError}
           </div>
         )}
 
         {/* Métricas operativas */}
-        <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-white/10 dark:bg-white/10 lg:grid-cols-4">
-          <div className="bg-white dark:bg-[#11151B] p-4 sm:p-5">
-            <p className="text-xs text-slate-500 dark:text-[#8A94A6]">Citas activas hoy</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900 dark:text-[#F4F4F6]">
+        <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 lg:grid-cols-4">
+          <div className="bg-white dark:bg-[#0e151b] p-4 sm:p-5">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Citas activas hoy</p>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
               {metrics.todayCount}
             </p>
           </div>
-          <div className="bg-white dark:bg-[#11151B] p-4 sm:p-5">
-            <p className="text-xs text-slate-500 dark:text-[#8A94A6]">Pendientes por confirmar</p>
+          <div className="bg-white dark:bg-[#0e151b] p-4 sm:p-5">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Pendientes por confirmar</p>
             <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-300">
               {metrics.pendingCount}
             </p>
           </div>
-          <div className="bg-white dark:bg-[#11151B] p-4 sm:p-5">
-            <p className="text-xs text-slate-500 dark:text-[#8A94A6]">Citas confirmadas</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-cyan-700 dark:text-teal-300">
+          <div className="bg-white dark:bg-[#0e151b] p-4 sm:p-5">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Citas confirmadas</p>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-cyan-700 dark:text-cyan-300">
               {metrics.confirmedCount}
             </p>
           </div>
-          <div className="bg-white dark:bg-[#11151B] p-4 sm:p-5">
-            <p className="text-xs text-slate-500 dark:text-[#8A94A6]">Horarios bloqueados</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900 dark:text-[#F4F4F6]">
+          <div className="bg-white dark:bg-[#0e151b] p-4 sm:p-5">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Horarios bloqueados</p>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
               {metrics.blockedCount}
             </p>
           </div>
@@ -576,7 +576,7 @@ export default function AdminDashboard() {
           <div
             role="tablist"
             aria-label="Secciones del panel administrativo"
-            className="grid w-full sm:w-auto grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#11151B] p-1"
+            className="grid w-full sm:w-auto grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e151b] p-1"
           >
             <button
               type="button"
@@ -586,7 +586,7 @@ export default function AdminDashboard() {
               className={`min-h-[44px] rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
                 activeTab === 'disponibilidad'
                   ? 'bg-cyan-700 text-white dark:bg-teal-500 dark:text-[#061312]'
-                  : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A8B3] dark:hover:text-[#F4F4F6]'
+                  : 'text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-[#131d26] dark:hover:text-slate-100'
               }`}
             >
               Disponibilidad semanal
@@ -599,7 +599,7 @@ export default function AdminDashboard() {
               className={`min-h-[44px] rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
                 activeTab === 'citas'
                   ? 'bg-cyan-700 text-white dark:bg-teal-500 dark:text-[#061312]'
-                  : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A8B3] dark:hover:text-[#F4F4F6]'
+                  : 'text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-[#131d26] dark:hover:text-slate-100'
               }`}
             >
               Citas ({appointments.length})
@@ -608,7 +608,7 @@ export default function AdminDashboard() {
 
           <Link
             href="/"
-            className="sm:hidden inline-flex min-h-[40px] items-center text-xs font-medium text-slate-600 dark:text-[#94A3B8] underline underline-offset-4 hover:text-slate-950 dark:hover:text-[#F4F4F6]"
+            className="sm:hidden inline-flex min-h-[40px] items-center text-xs font-medium text-slate-600 dark:text-slate-400 underline underline-offset-4 hover:text-slate-950 dark:hover:text-slate-100"
           >
             Ir al cotizador público
           </Link>
@@ -618,23 +618,23 @@ export default function AdminDashboard() {
         {activeTab === 'disponibilidad' && (
           <section className="mt-6 space-y-5">
             {/* Navegador de semanas (actual y próximas 4) */}
-            <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#11151B] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e151b] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2.5">
                 <CalendarDays
-                  className="h-5 w-5 text-cyan-700 dark:text-teal-400 shrink-0"
+                  className="h-5 w-5 text-cyan-700 dark:text-cyan-400 shrink-0"
                   aria-hidden="true"
                 />
                 <div>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-[#F4F4F6]">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     {weekOffset === 0
                       ? 'Semana actual'
                       : `Semana +${weekOffset}`}
                     {' · '}
-                    <span className="font-mono text-cyan-700 dark:text-teal-300">
+                    <span className="font-mono text-cyan-700 dark:text-cyan-300">
                       {weekData.weekRangeLabel}
                     </span>
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Lunes a sábado (domingos cerrados por regla operativa)
                   </p>
                 </div>
@@ -645,7 +645,7 @@ export default function AdminDashboard() {
                   type="button"
                   disabled={weekOffset === 0}
                   onClick={() => setWeekOffset((w) => Math.max(0, w - 1))}
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 disabled:opacity-35 hover:border-slate-300 hover:bg-slate-100 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#E2E6EC] dark:hover:border-white/30"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 disabled:opacity-35 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80"
                   aria-label="Semana anterior"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -660,7 +660,7 @@ export default function AdminDashboard() {
                       className={`min-h-[40px] rounded-lg px-3 font-mono text-xs font-medium tabular-nums transition-colors whitespace-nowrap ${
                         weekOffset === offset
                           ? 'bg-cyan-700 text-white dark:bg-teal-500 dark:text-[#061312]'
-                          : 'border border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-950 dark:border-white/10 dark:bg-[#0B0E13] dark:text-[#94A3B8] dark:hover:text-[#F4F4F6]'
+                          : 'border border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-950 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-200 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80'
                       }`}
                     >
                       {offset === 0 ? 'Actual' : `Sem +${offset}`}
@@ -672,7 +672,7 @@ export default function AdminDashboard() {
                   type="button"
                   disabled={weekOffset === 4}
                   onClick={() => setWeekOffset((w) => Math.min(4, w + 1))}
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 disabled:opacity-35 hover:border-slate-300 hover:bg-slate-100 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#E2E6EC] dark:hover:border-white/30"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 disabled:opacity-35 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80"
                   aria-label="Semana siguiente"
                 >
                   <ChevronRight className="h-4 w-4" />
@@ -696,16 +696,16 @@ export default function AdminDashboard() {
                     key={day.dateIso}
                     className={`rounded-2xl border p-5 ${
                       day.isClosedDay
-                        ? 'border-rose-300 bg-rose-50/70 dark:border-rose-400/30 dark:bg-[#131015]'
-                        : 'border-slate-200 bg-white dark:border-white/10 dark:bg-[#11151B]'
+                        ? 'border-rose-300 bg-rose-50/70 dark:border-rose-500/35 dark:bg-[#171116]'
+                        : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e151b]'
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
                       <div>
-                        <h2 className="font-display text-base sm:text-lg font-semibold text-slate-900 dark:text-[#F4F4F6]">
+                        <h2 className="font-display text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100">
                           {day.fullDateLabel}
                         </h2>
-                        <p className="mt-0.5 text-xs text-slate-500 dark:text-[#94A3B8]">
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                           {day.scheduleWindowLabel}
                           {dayAppointments.length > 0 &&
                             ` · ${dayAppointments.length} cita(s) activa(s)`}
@@ -725,8 +725,8 @@ export default function AdminDashboard() {
                         }
                         className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                           day.isClosedDay
-                            ? 'border-rose-300 bg-rose-100 text-rose-900 hover:bg-rose-200 dark:border-rose-400/50 dark:bg-rose-500/20 dark:text-rose-200 dark:hover:bg-rose-500/30'
-                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#E2E6EC] dark:hover:border-white/30'
+                            ? 'border-rose-300 bg-rose-100 text-rose-900 hover:bg-rose-200 dark:border-rose-500/45 dark:bg-rose-950/60 dark:text-rose-200 dark:hover:bg-rose-900/60'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80'
                         }`}
                       >
                         {day.isClosedDay ? (
@@ -767,12 +767,12 @@ export default function AdminDashboard() {
                             }
                             className={`flex min-h-[54px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-colors ${
                               day.isClosedDay
-                                ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 dark:border-white/5 dark:bg-[#0B0E13] dark:text-[#64748B]'
+                                ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-800 dark:bg-[#080d12] dark:text-slate-600'
                                 : slotAppt
-                                ? 'cursor-not-allowed border-cyan-300 bg-cyan-50 text-cyan-900 dark:border-teal-400/40 dark:bg-teal-500/15 dark:text-teal-200'
+                                ? 'cursor-not-allowed border-cyan-300 bg-cyan-50 text-cyan-900 dark:border-cyan-500/40 dark:bg-cyan-950/45 dark:text-cyan-200'
                                 : isManualBlocked
-                                ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100 dark:border-rose-400/45 dark:bg-rose-500/15 dark:text-rose-200 dark:hover:bg-rose-500/25'
-                                : 'border-slate-200 bg-slate-50 text-slate-900 hover:border-cyan-600 dark:border-white/10 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:hover:border-teal-400/50'
+                                ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-950/45 dark:text-rose-200 dark:hover:bg-rose-900/45'
+                                : 'border-slate-200 bg-slate-50 text-slate-900 hover:border-cyan-600 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80'
                             }`}
                           >
                             <span className="font-mono text-xs sm:text-sm font-semibold tabular-nums">
@@ -806,7 +806,7 @@ export default function AdminDashboard() {
               <div
                 role="tablist"
                 aria-label="Filtrar citas"
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#11151B] p-1"
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e151b] p-1"
               >
                 {(
                   [
@@ -824,7 +824,7 @@ export default function AdminDashboard() {
                     className={`min-h-[40px] rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors ${
                       appointmentFilter === item.id
                         ? 'bg-cyan-700 text-white dark:bg-teal-500 dark:text-[#061312]'
-                        : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A8B3] dark:hover:text-[#F4F4F6]'
+                        : 'text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-[#131d26] dark:hover:text-slate-100'
                     }`}
                   >
                     {item.label}
@@ -832,17 +832,17 @@ export default function AdminDashboard() {
                 ))}
               </div>
 
-              <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Mostrando {filteredAppointments.length} registro(s)
               </p>
             </div>
 
             {filteredAppointments.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white dark:border-white/15 dark:bg-[#11151B] p-8 text-center">
-                <p className="font-display text-base font-semibold text-slate-900 dark:text-[#F4F4F6]">
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white dark:border-slate-700 dark:bg-[#0e151b] p-8 text-center">
+                <p className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                   No hay citas en este filtro
                 </p>
-                <p className="mt-1.5 text-sm text-slate-600 dark:text-[#94A3B8]">
+                <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
                   Las solicitudes enviadas desde el cotizador web aparecerán aquí, o
                   puedes registrar una cita manual desde WhatsApp/Instagram.
                 </p>
@@ -868,14 +868,14 @@ export default function AdminDashboard() {
                   return (
                     <article
                       key={appt.id}
-                      className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#11151B] p-5"
+                      className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e151b] p-5"
                     >
                       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                         <div className="space-y-2">
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-[#8A94A6]">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                             <span>{SOURCE_LABELS[appt.source]}</span>
                             <span aria-hidden="true">·</span>
-                            <span className="font-mono tabular-nums text-slate-800 dark:text-[#E2E6EC]">
+                            <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">
                               {formatIsoDateShort(appt.dateIso)}
                               {appt.timeLabel ? ` · ${appt.timeLabel}` : ' · Hora por coordinar'}
                             </span>
@@ -883,7 +883,7 @@ export default function AdminDashboard() {
                             <span
                               className={`font-semibold ${
                                 appt.status === 'confirmada'
-                                  ? 'text-cyan-700 dark:text-teal-300'
+                                  ? 'text-cyan-700 dark:text-cyan-300'
                                   : appt.status === 'pendiente'
                                   ? 'text-amber-700 dark:text-amber-300'
                                   : 'text-rose-700 dark:text-rose-300'
@@ -893,22 +893,22 @@ export default function AdminDashboard() {
                             </span>
                           </div>
 
-                          <h3 className="font-display text-lg font-bold text-slate-900 dark:text-[#F4F4F6]">
+                          <h3 className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">
                             {appt.clientName}{' '}
                             {appt.clientPhone && (
-                              <span className="font-mono text-sm font-normal text-slate-500 dark:text-[#94A3B8]">
+                              <span className="font-mono text-sm font-normal text-slate-500 dark:text-slate-400">
                                 ({appt.clientPhone})
                               </span>
                             )}
                           </h3>
 
-                          <p className="text-sm text-slate-700 dark:text-[#CBD5E1]">
+                          <p className="text-sm text-slate-700 dark:text-slate-300">
                             {appt.serviceName} · {appt.sizeLabel} · Cant.{' '}
                             {appt.quantity}
                             {appt.hasPetAddon ? ' · Extra mascotas' : ''}
                           </p>
 
-                          <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
+                          <p className="text-xs text-slate-600 dark:text-slate-400">
                             Zona: {appt.zoneName}
                             {appt.sectorOrAddress
                               ? ` (${appt.sectorOrAddress})`
@@ -918,7 +918,7 @@ export default function AdminDashboard() {
                           </p>
 
                           {appt.notes && (
-                            <p className="text-xs text-slate-600 dark:text-[#8A94A6] border-t border-slate-200 dark:border-white/10 pt-2">
+                            <p className="text-xs text-slate-600 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800 pt-2">
                               Nota: {appt.notes}
                             </p>
                           )}
@@ -926,7 +926,7 @@ export default function AdminDashboard() {
 
                         {/* Acciones: cambio de estado + abrir WhatsApp con cliente */}
                         <div className="flex flex-col gap-2.5 sm:flex-row lg:flex-col lg:items-end shrink-0">
-                          <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-[#0B0E13] p-1">
+                          <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-[#080d12] p-1">
                             {(
                               ['pendiente', 'confirmada', 'cancelada'] as const
                             ).map((st) => (
@@ -940,8 +940,8 @@ export default function AdminDashboard() {
                                       ? 'bg-cyan-700 text-white dark:bg-teal-500 dark:text-[#061312]'
                                       : st === 'pendiente'
                                       ? 'bg-amber-400 text-[#1A1204]'
-                                      : 'bg-rose-600 text-white dark:bg-rose-500'
-                                    : 'text-slate-600 hover:text-slate-950 dark:text-[#94A3B8] dark:hover:text-[#F4F4F6]'
+                                      : 'bg-rose-600 text-white dark:bg-rose-500 dark:text-white'
+                                    : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-[#131d26] dark:hover:text-slate-100'
                                 }`}
                               >
                                 {STATUS_LABELS[st]}
@@ -954,13 +954,13 @@ export default function AdminDashboard() {
                               href={clientWaUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-cyan-600/40 bg-cyan-50 px-4 py-2 text-xs sm:text-sm font-semibold text-cyan-800 transition-colors hover:bg-cyan-100 dark:border-teal-400/40 dark:bg-teal-500/10 dark:text-teal-300 dark:hover:bg-teal-500/20 whitespace-nowrap"
+                              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-cyan-600/40 bg-cyan-50 px-4 py-2 text-xs sm:text-sm font-semibold text-cyan-800 transition-colors hover:bg-cyan-100 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80 whitespace-nowrap"
                             >
-                              <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                              <MessageCircle className="h-4 w-4 shrink-0 text-cyan-700 dark:text-cyan-400" aria-hidden="true" />
                               <span>Abrir WhatsApp con cliente</span>
                             </a>
                           ) : (
-                            <span className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 px-3 text-xs text-slate-400 dark:border-white/10 dark:text-[#64748B]">
+                            <span className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 px-3 text-xs text-slate-400 dark:border-slate-800 dark:text-slate-500">
                               Sin teléfono registrado
                             </span>
                           )}

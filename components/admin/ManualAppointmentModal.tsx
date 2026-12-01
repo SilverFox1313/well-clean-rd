@@ -157,14 +157,14 @@ export default function ManualAppointmentModal({
         role="dialog"
         aria-modal="true"
         aria-label="Registrar cita manual"
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white dark:border-white/15 dark:bg-[#11151B] p-5 sm:p-6 shadow-2xl"
+        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e151b] p-5 sm:p-6 shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-4">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
-            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-[#F4F4F6]">
+            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">
               Registrar cita manual
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-[#94A3B8]">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Para reservas recibidas por WhatsApp o Instagram. Bloquea el horario al
               instante.
             </p>
@@ -173,7 +173,7 @@ export default function ManualAppointmentModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar modal"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-[#CBD5E1] dark:hover:bg-white/5"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:bg-slate-700/80"
           >
             <X className="h-5 w-5" />
           </button>
@@ -183,7 +183,7 @@ export default function ManualAppointmentModal({
           {errorMsg && (
             <div
               role="alert"
-              className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-400/40 dark:bg-rose-500/10 dark:text-rose-200"
+              className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-500/35 dark:bg-rose-950/40 dark:text-rose-200"
             >
               {errorMsg}
             </div>
@@ -193,7 +193,7 @@ export default function ManualAppointmentModal({
             <div>
               <label
                 htmlFor="manual-client-name"
-                className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Nombre del cliente *
               </label>
@@ -204,14 +204,14 @@ export default function ManualAppointmentModal({
                 placeholder="Ej: Carlos Pérez"
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:placeholder:text-[#64748B] dark:focus:border-teal-400"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-cyan-400"
               />
             </div>
 
             <div>
               <label
                 htmlFor="manual-client-phone"
-                className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Teléfono / WhatsApp
               </label>
@@ -221,7 +221,7 @@ export default function ManualAppointmentModal({
                 placeholder="Ej: 829-555-0101"
                 value={clientPhone}
                 onChange={(e) => setClientPhone(e.target.value)}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:placeholder:text-[#64748B] dark:focus:border-teal-400"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-cyan-400"
               />
             </div>
           </div>
@@ -230,7 +230,7 @@ export default function ManualAppointmentModal({
             <div>
               <label
                 htmlFor="manual-source"
-                className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Canal de origen
               </label>
@@ -238,7 +238,7 @@ export default function ManualAppointmentModal({
                 id="manual-source"
                 value={source}
                 onChange={(e) => setSource(e.target.value as AppointmentSource)}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:focus:border-teal-400"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:focus:border-cyan-400"
               >
                 <option value="whatsapp">WhatsApp</option>
                 <option value="instagram">Instagram</option>
@@ -249,7 +249,7 @@ export default function ManualAppointmentModal({
             <div>
               <label
                 htmlFor="manual-status"
-                className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Estado inicial
               </label>
@@ -257,7 +257,7 @@ export default function ManualAppointmentModal({
                 id="manual-status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as AppointmentStatus)}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:focus:border-teal-400"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:focus:border-cyan-400"
               >
                 <option value="confirmada">Confirmada</option>
                 <option value="pendiente">Pendiente</option>
@@ -267,7 +267,7 @@ export default function ManualAppointmentModal({
             <div>
               <label
                 htmlFor="manual-qty"
-                className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Cantidad
               </label>
@@ -278,7 +278,7 @@ export default function ManualAppointmentModal({
                 max={20}
                 value={quantity}
                 onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:focus:border-teal-400"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:focus:border-cyan-400"
               />
             </div>
           </div>
@@ -287,7 +287,7 @@ export default function ManualAppointmentModal({
             <div>
               <label
                 htmlFor="manual-service"
-                className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Servicio
               </label>
@@ -295,7 +295,7 @@ export default function ManualAppointmentModal({
                 id="manual-service"
                 value={serviceId}
                 onChange={(e) => handleServiceChange(e.target.value)}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:focus:border-teal-400"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:focus:border-cyan-400"
               >
                 {SERVICES_CATALOG.map((svc) => (
                   <option key={svc.id} value={svc.id}>
@@ -308,7 +308,7 @@ export default function ManualAppointmentModal({
             <div>
               <label
                 htmlFor="manual-size"
-                className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Tamaño / Modalidad
               </label>
@@ -316,7 +316,7 @@ export default function ManualAppointmentModal({
                 id="manual-size"
                 value={sizeOptionId}
                 onChange={(e) => setSizeOptionId(e.target.value)}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:focus:border-teal-400"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:focus:border-cyan-400"
               >
                 {selectedService.sizeOptions.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -331,7 +331,7 @@ export default function ManualAppointmentModal({
             <div>
               <label
                 htmlFor="manual-zone"
-                className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Zona de cobertura
               </label>
@@ -339,7 +339,7 @@ export default function ManualAppointmentModal({
                 id="manual-zone"
                 value={zoneId}
                 onChange={(e) => setZoneId(e.target.value)}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:focus:border-teal-400"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:focus:border-cyan-400"
               >
                 {COVERAGE_ZONES.map((z) => (
                   <option key={z.id} value={z.id}>
@@ -352,7 +352,7 @@ export default function ManualAppointmentModal({
             <div>
               <label
                 htmlFor="manual-sector"
-                className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Sector / Dirección
               </label>
@@ -362,7 +362,7 @@ export default function ManualAppointmentModal({
                 placeholder="Ej: Naco, Calle Fantino Falco..."
                 value={sectorOrAddress}
                 onChange={(e) => setSectorOrAddress(e.target.value)}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:placeholder:text-[#64748B] dark:focus:border-teal-400"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-cyan-400"
               />
             </div>
           </div>
@@ -371,7 +371,7 @@ export default function ManualAppointmentModal({
             <div>
               <label
                 htmlFor="manual-date"
-                className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Fecha (Lun–Sáb, próximas 5 semanas)
               </label>
@@ -382,7 +382,7 @@ export default function ManualAppointmentModal({
                   setDateIso(e.target.value);
                   setSelectedSlotId('');
                 }}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:focus:border-teal-400"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:focus:border-cyan-400"
               >
                 {availableDays.map((d) => (
                   <option key={d.dateIso} value={d.dateIso} disabled={d.isClosedDay}>
@@ -395,7 +395,7 @@ export default function ManualAppointmentModal({
             <div>
               <label
                 htmlFor="manual-slot"
-                className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Horario a reservar y bloquear
               </label>
@@ -403,7 +403,7 @@ export default function ManualAppointmentModal({
                 id="manual-slot"
                 value={selectedSlotId}
                 onChange={(e) => setSelectedSlotId(e.target.value)}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:focus:border-teal-400"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:focus:border-cyan-400"
               >
                 <option value="">Por definir (sin bloquear slot)</option>
                 {daySlots.map((slot) => (
@@ -423,7 +423,7 @@ export default function ManualAppointmentModal({
             <div>
               <label
                 htmlFor="manual-estimate"
-                className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Tarifa acordada RD$ (opcional)
               </label>
@@ -437,16 +437,16 @@ export default function ManualAppointmentModal({
                 }
                 value={customEstimate}
                 onChange={(e) => setCustomEstimate(e.target.value)}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:placeholder:text-[#64748B] dark:focus:border-teal-400"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-cyan-400"
               />
             </div>
 
-            <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 self-end rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-800 dark:border-white/10 dark:bg-[#0B0E13] dark:text-[#E2E6EC]">
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 self-end rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100">
               <input
                 type="checkbox"
                 checked={hasPetAddon}
                 onChange={(e) => setHasPetAddon(e.target.checked)}
-                className="h-4 w-4 accent-cyan-700 dark:accent-teal-500"
+                className="h-4 w-4 accent-cyan-700 dark:accent-cyan-400"
               />
               <span>Incluye extra mascotas / orina</span>
             </label>
@@ -455,7 +455,7 @@ export default function ManualAppointmentModal({
           <div>
             <label
               htmlFor="manual-notes"
-              className="block text-xs font-medium text-slate-700 dark:text-[#B2BAC6]"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Notas internas
             </label>
@@ -465,15 +465,15 @@ export default function ManualAppointmentModal({
               placeholder="Detalles de acceso, confirmación de agua/electricidad..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-white/15 dark:bg-[#0B0E13] dark:text-[#F4F4F6] dark:placeholder:text-[#64748B] dark:focus:border-teal-400"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-cyan-400"
             />
           </div>
 
-          <div className="flex flex-col-reverse gap-2.5 border-t border-slate-200 dark:border-white/10 pt-4 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-2.5 border-t border-slate-200 dark:border-slate-800 pt-4 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:bg-transparent dark:text-[#CBD5E1] dark:hover:bg-white/5"
+              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80"
             >
               Cancelar
             </button>

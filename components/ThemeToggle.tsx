@@ -41,8 +41,10 @@ export default function ThemeToggle() {
     const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
     if (next === 'dark') {
       document.documentElement.classList.add('dark');
+      document.documentElement.style.colorScheme = 'dark';
     } else {
       document.documentElement.classList.remove('dark');
+      document.documentElement.style.colorScheme = 'light';
     }
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
@@ -60,7 +62,7 @@ export default function ThemeToggle() {
       onClick={handleToggle}
       aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
       title={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white leading-none text-slate-700 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-[#11151B] dark:text-[#E2E6EC] dark:hover:border-white/30 dark:hover:bg-[#171C24] dark:hover:text-white active:scale-[0.98] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400"
+      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white leading-none text-slate-700 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80 active:scale-[0.98] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400"
     >
       {isDark ? (
         <Sun className="h-4 w-4 text-amber-300" aria-hidden="true" />

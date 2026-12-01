@@ -17,14 +17,14 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 dark:border-white/10 dark:bg-[#090B0E]/90 backdrop-blur-md transition-colors duration-150">
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 dark:border-slate-800/80 dark:bg-[#06090c]/90 backdrop-blur-md transition-colors duration-150">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 lg:px-8">
         {/* Zona 1: Marca (elemento único, una sola línea) */}
         <a
           href="#inicio"
-          className="inline-flex h-10 items-center gap-2 font-display text-lg font-bold tracking-tight leading-none text-slate-900 dark:text-[#F4F4F6] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400 rounded-sm"
+          className="inline-flex h-10 items-center gap-2 font-display text-lg font-bold tracking-tight leading-none text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400 rounded-sm"
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cyan-700/10 text-cyan-700 dark:bg-teal-500/15 dark:text-teal-400">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cyan-700/10 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-400">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
           </span>
           <span>{BUSINESS_INFO.brandName}</span>
@@ -33,13 +33,13 @@ export default function Navbar() {
         {/* Zona 2: Enlaces de navegación en una sola línea (desktop) */}
         <nav
           aria-label="Navegación principal"
-          className="hidden md:flex h-10 items-center gap-6 text-sm font-medium text-slate-600 dark:text-[#A1A8B3]"
+          className="hidden md:flex h-10 items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-400"
         >
           {NAV_LINKS.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="inline-flex h-10 items-center whitespace-nowrap shrink-0 leading-none text-slate-600 dark:text-[#A1A8B3] transition-colors duration-150 hover:text-slate-950 dark:hover:text-[#F4F4F6] hover:underline underline-offset-4 decoration-cyan-600/80 dark:decoration-teal-400/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400 rounded-sm"
+              className="inline-flex h-10 items-center whitespace-nowrap shrink-0 leading-none text-slate-600 dark:text-slate-400 transition-colors duration-150 hover:text-slate-950 dark:hover:text-slate-100 hover:underline underline-offset-4 decoration-cyan-600/80 dark:decoration-cyan-400/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400 rounded-sm"
             >
               {link.label}
             </a>
@@ -62,7 +62,7 @@ export default function Navbar() {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? 'Cerrar menú' : 'Abrir menú'}
-            className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white leading-none text-slate-800 transition-colors hover:bg-slate-100 dark:border-white/10 dark:bg-transparent dark:text-[#F4F4F6] dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400"
+            className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white leading-none text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:bg-slate-700/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -78,15 +78,15 @@ export default function Navbar() {
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
             aria-label="Navegación móvil"
-            className="md:hidden border-t border-slate-200 bg-white px-4 py-3 dark:border-white/10 dark:bg-[#0D1015]"
+            className="md:hidden border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-[#0e151b]"
           >
-            <div className="flex flex-col divide-y divide-slate-100 dark:divide-white/5">
+            <div className="flex flex-col divide-y divide-slate-100 dark:divide-slate-800">
               {NAV_LINKS.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
                   onClick={() => setMobileOpen(false)}
-                  className="flex min-h-[44px] items-center justify-between text-base font-medium text-slate-800 hover:text-cyan-700 dark:text-[#E2E6EC] dark:hover:text-teal-300 transition-colors"
+                  className="flex min-h-[44px] items-center justify-between text-base font-medium text-slate-800 hover:text-cyan-700 dark:text-slate-100 dark:hover:text-cyan-400 transition-colors"
                 >
                   <span>{link.label}</span>
                 </a>
