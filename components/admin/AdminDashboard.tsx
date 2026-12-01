@@ -39,7 +39,7 @@ interface AuthState {
   loading: boolean;
   configuredViaEnv: boolean;
   hasClaimedPasscode: boolean;
-  token: string | null;
+  authenticated: boolean;
 }
 
 const STATUS_LABELS: Record<AppointmentStatus, string> = {
@@ -67,7 +67,7 @@ export default function AdminDashboard() {
     loading: true,
     configuredViaEnv: false,
     hasClaimedPasscode: false,
-    token: null,
+    authenticated: false,
   });
   const [passcodeInput, setPasscodeInput] = useState('');
   const [confirmPasscodeInput, setConfirmPasscodeInput] = useState('');
@@ -90,9 +90,9 @@ export default function AdminDashboard() {
   const [adminActionError, setAdminActionError] = useState<string | null>(null);
 
   const loadAvailabilityData = useCallback(async () => {
-    if (!auth.token) return;
+    if (!auth.authenticated) return;
     try {
-      const snapshot = await localAvailabilityService.getSnapshot(auth.token);
+      const snapshot = await localAvailabilityService.getSnapshot(true);
       setManualBlockedSlots(
         snapshot.manualBlockedSlots ??
           localAvailabilityService.getManualBlockedSlotsSync()
@@ -110,7 +110,7 @@ export default function AdminDashboard() {
       setAdminActionError(null);
     } catch (err) {
       if (err instanceof AvailabilityConflictError && err.statusCode === 401) {
-        setAuth((prev) => ({ ...prev, token: null }));
+        setAuth((prev) => ({ ...prev, authenticated: false }));
         setAuthError('Tu sesión expiró. Ingresa nuevamente.');
         return;
       }
@@ -120,23 +120,27 @@ export default function AdminDashboard() {
           : 'No se pudo sincronizar la agenda.'
       );
     }
-  }, [auth.token]);
+  }, [auth.authenticated]);
 
   useEffect(() => {
     let active = true;
     const checkStatus = async () => {
       try {
-        const res = await fetch('/api/admin/auth');
+        const res = await fetch('/api/admin/auth', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
         const data = (await res.json()) as {
           configuredViaEnv?: boolean;
           hasClaimedPasscode?: boolean;
+          authenticated?: boolean;
         };
         if (!active) return;
         setAuth({
           loading: false,
           configuredViaEnv: Boolean(data.configuredViaEnv),
           hasClaimedPasscode: Boolean(data.hasClaimedPasscode),
-          token: null,
+          authenticated: Boolean(data.authenticated),
         });
       } catch {
         if (!active) return;
@@ -150,7 +154,7 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
-    if (!auth.token) return;
+    if (!auth.authenticated) return;
     let active = true;
     Promise.resolve().then(() => {
       if (active) void loadAvailabilityData();
@@ -166,7 +170,7 @@ export default function AdminDashboard() {
       window.removeEventListener(AVAILABILITY_UPDATED_EVENT, handleSync);
       window.removeEventListener('storage', handleSync);
     };
-  }, [auth.token, loadAvailabilityData]);
+  }, [auth.authenticated, loadAvailabilityData]);
 
   const handleLoginOrClaim = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -188,7 +192,11 @@ export default function AdminDashboard() {
     try {
       const res = await fetch('/api/admin/auth', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
         body: JSON.stringify({
           action: isClaimMode ? 'claim' : 'login',
           passcode: passcodeInput.trim(),
@@ -196,13 +204,13 @@ export default function AdminDashboard() {
       });
 
       const data = (await res.json()) as {
-        token?: string;
+        authenticated?: boolean;
         error?: string;
         configuredViaEnv?: boolean;
         hasClaimedPasscode?: boolean;
       };
 
-      if (!res.ok || !data.token) {
+      if (!res.ok || !data.authenticated) {
         setAuthError(data.error ?? 'No se pudo iniciar sesión.');
         return;
       }
@@ -211,7 +219,7 @@ export default function AdminDashboard() {
         loading: false,
         configuredViaEnv: Boolean(data.configuredViaEnv),
         hasClaimedPasscode: Boolean(data.hasClaimedPasscode),
-        token: data.token,
+        authenticated: true,
       });
       setPasscodeInput('');
       setConfirmPasscodeInput('');
@@ -222,8 +230,19 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleLogout = () => {
-    setAuth((prev) => ({ ...prev, token: null }));
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/admin/auth', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+      });
+    } catch {
+      // Limpia el estado local incluso si falla la petición
+    }
+    setAuth((prev) => ({ ...prev, authenticated: false }));
     setPasscodeInput('');
   };
 
@@ -265,13 +284,13 @@ export default function AdminDashboard() {
   }, [appointments, combinedBlockedSlots.length, todayIso]);
 
   const handleToggleDayBlock = async (dateIso: string, nextBlocked: boolean) => {
-    if (!auth.token) return;
+    if (!auth.authenticated) return;
     setAdminActionError(null);
     try {
       await localAvailabilityService.toggleDayBlock(
         dateIso,
         nextBlocked,
-        auth.token
+        true
       );
       await loadAvailabilityData();
     } catch (err) {
@@ -282,13 +301,13 @@ export default function AdminDashboard() {
   };
 
   const handleToggleSlotBlock = async (slotId: string, nextBlocked: boolean) => {
-    if (!auth.token) return;
+    if (!auth.authenticated) return;
     setAdminActionError(null);
     try {
       await localAvailabilityService.toggleSlotBlock(
         slotId,
         nextBlocked,
-        auth.token
+        true
       );
       await loadAvailabilityData();
     } catch (err) {
@@ -302,13 +321,13 @@ export default function AdminDashboard() {
     appointmentId: string,
     status: AppointmentStatus
   ) => {
-    if (!auth.token) return;
+    if (!auth.authenticated) return;
     setAdminActionError(null);
     try {
       await localAvailabilityService.updateAppointmentStatus(
         appointmentId,
         status,
-        auth.token
+        true
       );
       await loadAvailabilityData();
     } catch (err) {
@@ -323,15 +342,15 @@ export default function AdminDashboard() {
   const handleCreateManualAppointment = async (
     input: Omit<AppointmentRecord, 'id' | 'createdAt'>
   ) => {
-    if (!auth.token) return;
+    if (!auth.authenticated) return;
     setAdminActionError(null);
-    await localAvailabilityService.createAppointment(input, auth.token);
+    await localAvailabilityService.createAppointment(input, true);
     await loadAvailabilityData();
     setActiveTab('citas');
   };
 
   // Pantalla de acceso protegido
-  if (!auth.token) {
+  if (!auth.authenticated) {
     const isClaimMode = !auth.loading && !auth.configuredViaEnv && !auth.hasClaimedPasscode;
 
     return (
@@ -499,7 +518,7 @@ export default function AdminDashboard() {
 
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={() => void handleLogout()}
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80 whitespace-nowrap shrink-0"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />

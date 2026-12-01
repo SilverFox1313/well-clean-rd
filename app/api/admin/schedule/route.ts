@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { COVERAGE_ZONES, SERVICES_CATALOG } from '@/data/wellclean-config';
-import { isAdminRequestAuthenticated } from '@/lib/admin-auth-server';
+import {
+  isAdminRequestAuthenticated,
+  verifySameOriginMutation,
+} from '@/lib/admin-auth-server';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import type {
   AppointmentRecord,
@@ -112,6 +115,13 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!verifySameOriginMutation(req)) {
+    return NextResponse.json(
+      { error: 'Origen de solicitud no permitido.' },
+      { status: 403 }
+    );
+  }
+
   if (!isAdminRequestAuthenticated(req)) {
     return NextResponse.json(
       { error: 'No autorizado. Inicia sesión nuevamente.' },
@@ -164,7 +174,8 @@ export async function POST(req: NextRequest) {
   if (actionType === 'block_slot') {
     const slotId = sanitizeText(body.slotId, 32);
     const match = SLOT_ID_RE.exec(slotId);
-    if (!match) {
+    const hour = match ? Number(match[2]) : -1;
+    if (!match || !Number.isInteger(hour) || hour < 9 || hour > 17) {
       return NextResponse.json(
         { error: 'Identificador de horario inválido.' },
         { status: 400 }
@@ -247,7 +258,8 @@ export async function POST(req: NextRequest) {
     let timeLabel: string | null = null;
     if (rawSlotId) {
       const match = SLOT_ID_RE.exec(rawSlotId);
-      if (!match || match[1] !== dateIso) {
+      const hour = match ? Number(match[2]) : -1;
+      if (!match || match[1] !== dateIso || hour < 9 || hour > 17) {
         return NextResponse.json(
           { error: 'El horario no corresponde con la fecha.' },
           { status: 400 }
@@ -255,6 +267,33 @@ export async function POST(req: NextRequest) {
       }
       timeSlotId = rawSlotId;
       timeLabel = sanitizeText(body.timeLabel, 24) || `${match[2]}:00`;
+
+      if (status !== 'cancelada') {
+        const existingAppt = await admin
+          .from('appointments')
+          .select('id')
+          .eq('time_slot_id', timeSlotId)
+          .neq('status', 'cancelada')
+          .limit(1)
+          .maybeSingle();
+
+        if (existingAppt.error) {
+          return NextResponse.json(
+            { error: 'No se pudo verificar la disponibilidad del horario.' },
+            { status: 500 }
+          );
+        }
+
+        if (existingAppt.data) {
+          return NextResponse.json(
+            {
+              code: 'SLOT_ALREADY_BOOKED',
+              error: 'Ese horario ya tiene una cita activa registrada.',
+            },
+            { status: 409 }
+          );
+        }
+      }
     }
 
     const insertRes = await admin
@@ -316,6 +355,13 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  if (!verifySameOriginMutation(req)) {
+    return NextResponse.json(
+      { error: 'Origen de solicitud no permitido.' },
+      { status: 403 }
+    );
+  }
+
   if (!isAdminRequestAuthenticated(req)) {
     return NextResponse.json(
       { error: 'No autorizado. Inicia sesión nuevamente.' },
@@ -351,6 +397,59 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
+  const currentApptRes = await admin
+    .from('appointments')
+    .select('id, time_slot_id, status')
+    .eq('id', appointmentId)
+    .maybeSingle();
+
+  if (currentApptRes.error) {
+    return NextResponse.json(
+      { error: 'No se pudo consultar la cita solicitada.' },
+      { status: 500 }
+    );
+  }
+
+  if (!currentApptRes.data) {
+    return NextResponse.json(
+      { error: 'La cita no fue encontrada.' },
+      { status: 404 }
+    );
+  }
+
+  if (
+    status !== 'cancelada' &&
+    typeof currentApptRes.data.time_slot_id === 'string' &&
+    currentApptRes.data.time_slot_id
+  ) {
+    const conflictRes = await admin
+      .from('appointments')
+      .select('id')
+      .eq('time_slot_id', currentApptRes.data.time_slot_id)
+      .neq('id', appointmentId)
+      .neq('status', 'cancelada')
+      .limit(1)
+      .maybeSingle();
+
+    if (conflictRes.error) {
+      return NextResponse.json(
+        { error: 'No se pudo validar el horario de la cita.' },
+        { status: 500 }
+      );
+    }
+
+    if (conflictRes.data) {
+      return NextResponse.json(
+        {
+          code: 'SLOT_ALREADY_BOOKED',
+          error:
+            'No se puede reactivar esta cita porque otro cliente ya ocupó ese horario.',
+        },
+        { status: 409 }
+      );
+    }
+  }
+
   const updateRes = await admin
     .from('appointments')
     .update({ status })
@@ -381,6 +480,13 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  if (!verifySameOriginMutation(req)) {
+    return NextResponse.json(
+      { error: 'Origen de solicitud no permitido.' },
+      { status: 403 }
+    );
+  }
+
   if (!isAdminRequestAuthenticated(req)) {
     return NextResponse.json(
       { error: 'No autorizado. Inicia sesión nuevamente.' },

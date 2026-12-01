@@ -156,28 +156,28 @@ export interface AvailabilitySnapshot {
  * Permite gestionar bloqueos de días/horarios y citas desde `/admin` y la vista pública.
  */
 export interface ScheduleAvailabilityProvider {
-  getSnapshot(adminToken?: string): Promise<AvailabilitySnapshot>;
+  getSnapshot(useAdminSession?: boolean): Promise<AvailabilitySnapshot>;
   getBlockedSlots(dateIso: string): Promise<string[]>;
   getBlockedDays(): Promise<string[]>;
   toggleSlotBlock(
     slotId: string,
     blocked: boolean,
-    adminToken?: string
+    useAdminSession?: boolean
   ): Promise<void>;
   toggleDayBlock(
     dateIso: string,
     blocked: boolean,
-    adminToken?: string
+    useAdminSession?: boolean
   ): Promise<void>;
-  getAppointments(adminToken?: string): Promise<AppointmentRecord[]>;
+  getAppointments(useAdminSession?: boolean): Promise<AppointmentRecord[]>;
   createAppointment(
     input: Omit<AppointmentRecord, 'id' | 'createdAt'>,
-    adminToken?: string
+    useAdminSession?: boolean
   ): Promise<AppointmentRecord>;
   updateAppointmentStatus(
     appointmentId: string,
     status: AppointmentStatus,
-    adminToken?: string
+    useAdminSession?: boolean
   ): Promise<void>;
 }
 

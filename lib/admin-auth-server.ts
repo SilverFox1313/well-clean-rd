@@ -1,13 +1,15 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 
 export interface ClaimedRecord {
   salt: string;
   hash: string;
 }
 
+export const ADMIN_SESSION_COOKIE_NAME = 'wellclean_admin_session';
+const SESSION_MAX_AGE_SECONDS = 12 * 60 * 60; // 12 horas
 const CLAIM_FILE_PATH = path.join('/tmp', '.wellclean_admin_claim.json');
 
 const globalAuthStore = globalThis as typeof globalThis & {
@@ -68,14 +70,13 @@ export function hashPasscode(passcode: string, saltHex: string): string {
 }
 
 export function safeEqualStrings(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
+  const digestA = crypto.createHash('sha256').update(a, 'utf8').digest();
+  const digestB = crypto.createHash('sha256').update(b, 'utf8').digest();
+  return crypto.timingSafeEqual(digestA, digestB);
 }
 
 export function createSignedToken(): string {
-  const exp = Date.now() + 12 * 60 * 60 * 1000;
+  const exp = Date.now() + SESSION_MAX_AGE_SECONDS * 1000;
   const payload = Buffer.from(
     JSON.stringify({ role: 'admin', exp }),
     'utf8'
@@ -88,8 +89,10 @@ export function createSignedToken(): string {
 }
 
 export function verifySignedToken(token: string | null): boolean {
-  if (!token || !token.includes('.')) return false;
-  const [payload, sig] = token.split('.');
+  if (!token) return false;
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [payload, sig] = parts;
   if (!payload || !sig) return false;
 
   const expectedSig = crypto
@@ -113,12 +116,66 @@ export function verifySignedToken(token: string | null): boolean {
   }
 }
 
-export function extractBearerToken(req: NextRequest): string | null {
-  const authHeader = req.headers.get('authorization');
-  if (!authHeader?.startsWith('Bearer ')) return null;
-  return authHeader.slice(7).trim() || null;
+export function extractAdminSessionToken(req: NextRequest): string | null {
+  const cookieToken = req.cookies.get(ADMIN_SESSION_COOKIE_NAME)?.value?.trim();
+  if (cookieToken) return cookieToken;
+  return null;
 }
 
 export function isAdminRequestAuthenticated(req: NextRequest): boolean {
-  return verifySignedToken(extractBearerToken(req));
+  return verifySignedToken(extractAdminSessionToken(req));
+}
+
+export function verifySameOriginMutation(req: NextRequest): boolean {
+  const customHeader = req.headers.get('x-requested-with');
+  const originHeader = req.headers.get('origin');
+  const expectedHost =
+    req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
+    req.headers.get('host')?.trim() ||
+    '';
+
+  if (originHeader) {
+    try {
+      const originHost = new URL(originHeader).host;
+      if (!expectedHost || originHost !== expectedHost) {
+        return false;
+      }
+    } catch {
+      return false;
+    }
+  } else if (customHeader !== 'XMLHttpRequest') {
+    return false;
+  }
+
+  return customHeader === 'XMLHttpRequest';
+}
+
+export function attachAdminSessionCookie(
+  res: NextResponse,
+  token: string
+): void {
+  const cookieValue = [
+    `${ADMIN_SESSION_COOKIE_NAME}=${token}`,
+    'Path=/',
+    `Max-Age=${SESSION_MAX_AGE_SECONDS}`,
+    'HttpOnly',
+    'Secure',
+    'SameSite=None',
+    'Partitioned',
+  ].join('; ');
+  res.headers.append('Set-Cookie', cookieValue);
+}
+
+export function clearAdminSessionCookie(res: NextResponse): void {
+  const cookieValue = [
+    `${ADMIN_SESSION_COOKIE_NAME}=`,
+    'Path=/',
+    'Max-Age=0',
+    'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+    'HttpOnly',
+    'Secure',
+    'SameSite=None',
+    'Partitioned',
+  ].join('; ');
+  res.headers.append('Set-Cookie', cookieValue);
 }

@@ -155,13 +155,11 @@ export class SupabaseWithLocalFallbackProvider
     writeJsonArray(STORAGE_KEY_APPOINTMENTS, updated);
   }
 
-  async getSnapshot(adminToken?: string): Promise<AvailabilitySnapshot> {
-    if (adminToken) {
+  async getSnapshot(useAdminSession = false): Promise<AvailabilitySnapshot> {
+    if (useAdminSession) {
       try {
         const res = await fetch('/api/admin/schedule', {
-          headers: {
-            Authorization: `Bearer ${adminToken}`,
-          },
+          credentials: 'same-origin',
           cache: 'no-store',
         });
 
@@ -194,6 +192,44 @@ export class SupabaseWithLocalFallbackProvider
       }
     }
 
+    // Ruta pública vía API route (consulta Supabase en el servidor de forma segura)
+    try {
+      const res = await fetch('/api/appointments', {
+        cache: 'no-store',
+      });
+
+      const data = (await res.json()) as Partial<AvailabilitySnapshot> & {
+        fallback?: boolean;
+        error?: string;
+      };
+
+      if (res.ok) {
+        return {
+          blockedDays: data.blockedDays ?? [],
+          blockedSlots: data.blockedSlots ?? [],
+          appointments: [],
+          storageMode: 'supabase',
+        };
+      }
+
+      if (res.status === 503 && data.fallback) {
+        if (isSupabaseClientConfigured()) {
+          const publicData = await fetchPublicAvailabilityFromSupabase();
+          if (publicData) {
+            return {
+              blockedDays: publicData.blockedDays,
+              blockedSlots: publicData.blockedSlots,
+              appointments: [],
+              storageMode: 'supabase',
+            };
+          }
+        }
+        return this.getSnapshotSync();
+      }
+    } catch {
+      // Fallback limpio si falla la red o el servidor
+    }
+
     if (isSupabaseClientConfigured()) {
       try {
         const publicData = await fetchPublicAvailabilityFromSupabase();
@@ -206,7 +242,6 @@ export class SupabaseWithLocalFallbackProvider
           };
         }
       } catch {
-        // Fallback limpio si Supabase no responde o aún faltan tablas/RPC
         return this.getSnapshotSync();
       }
     }
@@ -214,9 +249,55 @@ export class SupabaseWithLocalFallbackProvider
     return this.getSnapshotSync();
   }
 
+  async getAvailabilityForDate(dateIso: string): Promise<{
+    blockedDays: string[];
+    blockedSlots: string[];
+    storageMode: 'supabase' | 'local';
+  }> {
+    try {
+      const res = await fetch(
+        `/api/appointments?date=${encodeURIComponent(dateIso)}`,
+        { cache: 'no-store' }
+      );
+      const data = (await res.json()) as {
+        blockedDays?: string[];
+        blockedSlots?: string[];
+        fallback?: boolean;
+      };
+
+      if (res.ok) {
+        return {
+          blockedDays: data.blockedDays ?? [],
+          blockedSlots: data.blockedSlots ?? [],
+          storageMode: 'supabase',
+        };
+      }
+
+      if (res.status === 503 && data.fallback) {
+        const snap = await this.getSnapshot();
+        return {
+          blockedDays: snap.blockedDays,
+          blockedSlots: snap.blockedSlots.filter((id) =>
+            id.startsWith(dateIso)
+          ),
+          storageMode: snap.storageMode ?? 'local',
+        };
+      }
+    } catch {
+      // Fallback limpio si falla la red
+    }
+
+    const snap = this.getSnapshotSync();
+    return {
+      blockedDays: snap.blockedDays,
+      blockedSlots: snap.blockedSlots.filter((id) => id.startsWith(dateIso)),
+      storageMode: 'local',
+    };
+  }
+
   async getBlockedSlots(dateIso: string): Promise<string[]> {
-    const { blockedSlots } = await this.getSnapshot();
-    return blockedSlots.filter((id) => id.startsWith(dateIso));
+    const availability = await this.getAvailabilityForDate(dateIso);
+    return availability.blockedSlots;
   }
 
   async getBlockedDays(): Promise<string[]> {
@@ -227,17 +308,18 @@ export class SupabaseWithLocalFallbackProvider
   async toggleSlotBlock(
     slotId: string,
     blocked: boolean,
-    adminToken?: string
+    useAdminSession = false
   ): Promise<void> {
-    if (adminToken) {
+    if (useAdminSession) {
       const res = await fetch(
         blocked
           ? '/api/admin/schedule'
           : `/api/admin/schedule?type=slot&id=${encodeURIComponent(slotId)}`,
         {
           method: blocked ? 'POST' : 'DELETE',
+          credentials: 'same-origin',
           headers: {
-            Authorization: `Bearer ${adminToken}`,
+            'X-Requested-With': 'XMLHttpRequest',
             ...(blocked ? { 'Content-Type': 'application/json' } : {}),
           },
           ...(blocked
@@ -273,17 +355,18 @@ export class SupabaseWithLocalFallbackProvider
   async toggleDayBlock(
     dateIso: string,
     blocked: boolean,
-    adminToken?: string
+    useAdminSession = false
   ): Promise<void> {
-    if (adminToken) {
+    if (useAdminSession) {
       const res = await fetch(
         blocked
           ? '/api/admin/schedule'
           : `/api/admin/schedule?type=day&id=${encodeURIComponent(dateIso)}`,
         {
           method: blocked ? 'POST' : 'DELETE',
+          credentials: 'same-origin',
           headers: {
-            Authorization: `Bearer ${adminToken}`,
+            'X-Requested-With': 'XMLHttpRequest',
             ...(blocked ? { 'Content-Type': 'application/json' } : {}),
           },
           ...(blocked
@@ -316,8 +399,8 @@ export class SupabaseWithLocalFallbackProvider
     this.toggleLocalDayBlock(dateIso, blocked);
   }
 
-  async getAppointments(adminToken?: string): Promise<AppointmentRecord[]> {
-    const snapshot = await this.getSnapshot(adminToken);
+  async getAppointments(useAdminSession = false): Promise<AppointmentRecord[]> {
+    const snapshot = await this.getSnapshot(useAdminSession);
     return snapshot.appointments.sort((a, b) => {
       const dateCmp = a.dateIso.localeCompare(b.dateIso);
       if (dateCmp !== 0) return dateCmp;
@@ -327,15 +410,16 @@ export class SupabaseWithLocalFallbackProvider
 
   async createAppointment(
     input: Omit<AppointmentRecord, 'id' | 'createdAt'>,
-    adminToken?: string
+    useAdminSession = false
   ): Promise<AppointmentRecord> {
-    // Ruta administrativa autenticada
-    if (adminToken) {
+    // Ruta administrativa autenticada mediante cookie HTTP-only
+    if (useAdminSession) {
       const res = await fetch('/api/admin/schedule', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`,
+          'X-Requested-With': 'XMLHttpRequest',
         },
         body: JSON.stringify({
           type: 'create_appointment',
@@ -364,49 +448,46 @@ export class SupabaseWithLocalFallbackProvider
       return data.appointment;
     }
 
-    // Ruta pública: POST /api/appointments cuando Supabase está configurado
-    if (isSupabaseClientConfigured()) {
-      const res = await fetch('/api/appointments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
-      });
+    // Ruta pública: POST /api/appointments en el servidor (con fallback a localStorage si Supabase aún no está configurado)
+    const res = await fetch('/api/appointments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
 
-      const data = (await res.json()) as {
-        appointment?: AppointmentRecord;
-        fallback?: boolean;
-        error?: string;
-      };
+    const data = (await res.json()) as {
+      appointment?: AppointmentRecord;
+      fallback?: boolean;
+      error?: string;
+    };
 
-      if (res.status === 503 && data.fallback) {
-        return this.createLocalAppointment(input);
-      }
-
-      if (!res.ok || !data.appointment) {
-        throw new AvailabilityConflictError(
-          data.error ?? 'No se pudo registrar la solicitud.',
-          res.status
-        );
-      }
-
-      dispatchAvailabilityUpdated();
-      return data.appointment;
+    if (res.status === 503 && data.fallback) {
+      return this.createLocalAppointment(input);
     }
 
-    return this.createLocalAppointment(input);
+    if (!res.ok || !data.appointment) {
+      throw new AvailabilityConflictError(
+        data.error ?? 'No se pudo registrar la solicitud.',
+        res.status
+      );
+    }
+
+    dispatchAvailabilityUpdated();
+    return data.appointment;
   }
 
   async updateAppointmentStatus(
     appointmentId: string,
     status: AppointmentStatus,
-    adminToken?: string
+    useAdminSession = false
   ): Promise<void> {
-    if (adminToken) {
+    if (useAdminSession) {
       const res = await fetch('/api/admin/schedule', {
         method: 'PATCH',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`,
+          'X-Requested-With': 'XMLHttpRequest',
         },
         body: JSON.stringify({ appointmentId, status }),
       });

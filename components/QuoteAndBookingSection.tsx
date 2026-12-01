@@ -48,17 +48,38 @@ export default function QuoteAndBookingSection({
   const [holidayIsos, setHolidayIsos] = useState<string[]>([]);
   const [copiedMessage, setCopiedMessage] = useState(false);
   const [bookingSubmitting, setBookingSubmitting] = useState(false);
-  const [bookingError, setBookingError] = useState<string | null>(null);
-  const [bookingFeedback, setBookingFeedback] = useState<string | null>(null);
-  const [confirmedWhatsappUrl, setConfirmedWhatsappUrl] = useState<string | null>(
-    null
-  );
+  const [bookingErrorState, setBookingErrorState] = useState<{
+    fingerprint: string;
+    message: string;
+  } | null>(null);
+  const [bookingConfirmation, setBookingConfirmation] = useState<{
+    fingerprint: string;
+    feedback: string;
+    whatsappUrl: string;
+  } | null>(null);
 
   const [selectedDateIso, setSelectedDateIso] = useState<string>('');
   const [selectedSlot, setSelectedSlot] = useState<{
     id: string;
     label: string;
   } | null>(null);
+
+  const selectionFingerprint = `${selection.serviceId}|${selection.sizeOptionId}|${selection.quantity}|${selection.carpetMode ?? ''}|${selection.hasPetStainsOrOdor}|${selection.zoneId}|${selection.specificSectorOrAddress}|${selection.editableCustomRate ?? ''}|${selection.clientNotes}|${selection.clientName ?? ''}|${selection.clientPhone ?? ''}`;
+
+  const bookingError =
+    bookingErrorState && bookingErrorState.fingerprint === selectionFingerprint
+      ? bookingErrorState.message
+      : null;
+  const bookingFeedback =
+    bookingConfirmation &&
+    bookingConfirmation.fingerprint === selectionFingerprint
+      ? bookingConfirmation.feedback
+      : null;
+  const confirmedWhatsappUrl =
+    bookingConfirmation &&
+    bookingConfirmation.fingerprint === selectionFingerprint
+      ? bookingConfirmation.whatsappUrl
+      : null;
 
   useEffect(() => {
     let active = true;
@@ -85,6 +106,7 @@ export default function QuoteAndBookingSection({
 
     window.addEventListener(AVAILABILITY_UPDATED_EVENT, handleExternalUpdate);
     window.addEventListener('storage', handleExternalUpdate);
+    window.addEventListener('focus', handleExternalUpdate);
     const timer = window.setInterval(() => {
       setNowMs(Date.now());
     }, 60_000);
@@ -96,6 +118,7 @@ export default function QuoteAndBookingSection({
         handleExternalUpdate
       );
       window.removeEventListener('storage', handleExternalUpdate);
+      window.removeEventListener('focus', handleExternalUpdate);
       window.clearInterval(timer);
     };
   }, []);
@@ -124,6 +147,40 @@ export default function QuoteAndBookingSection({
       upcomingDays[0]
     );
   }, [upcomingDays, selectedDateIso, nowMs, blockedSlotIds]);
+
+  const activeDayDateIso = activeDay?.dateIso ?? '';
+
+  useEffect(() => {
+    if (!activeDayDateIso) return;
+    let active = true;
+
+    const syncDateAvailability = async () => {
+      try {
+        const availability =
+          await localAvailabilityService.getAvailabilityForDate(
+            activeDayDateIso
+          );
+        if (!active) return;
+        setHolidayIsos(availability.blockedDays);
+        setBlockedSlotIds((prev) => {
+          const otherDays = prev.filter(
+            (id) => !id.startsWith(activeDayDateIso)
+          );
+          return Array.from(
+            new Set([...otherDays, ...availability.blockedSlots])
+          );
+        });
+      } catch {
+        // Mantiene disponibilidad actual si falla la red
+      }
+    };
+
+    void syncDateAvailability();
+
+    return () => {
+      active = false;
+    };
+  }, [activeDayDateIso]);
 
   const daySlots = useMemo(() => {
     if (!activeDay || nowMs === null) return [];
@@ -186,13 +243,33 @@ export default function QuoteAndBookingSection({
 
   const handleRegisterBooking = async () => {
     if (!activeDay || bookingSubmitting) return;
-    setBookingError(null);
-    setBookingFeedback(null);
-    setConfirmedWhatsappUrl(null);
+    if (activeDay.isClosedDay) {
+      setBookingErrorState({
+        fingerprint: selectionFingerprint,
+        message: 'No hay un día laboral disponible seleccionado. Elige otra fecha.',
+      });
+      return;
+    }
+
+    setBookingErrorState(null);
+    setBookingConfirmation(null);
     setBookingSubmitting(true);
 
+    const submitFingerprint = selectionFingerprint;
     const reservedWhatsappUrl = whatsappUrl;
     const reservedTimeLabel = booking.timeLabel;
+    const safeQuantity = Math.max(
+      1,
+      Math.min(20, Math.floor(Number(selection.quantity) || 1))
+    );
+    const effectiveCarpetMode = selection.carpetMode ?? 'profundo_retiro';
+    const registeredSizeLabel = calculation.service.supportsCarpetMode
+      ? `${calculation.sizeOption.label} (${
+          effectiveCarpetMode === 'profundo_retiro'
+            ? 'Profundo con retiro'
+            : 'Mantenimiento en sitio'
+        })`
+      : calculation.sizeOption.label;
 
     try {
       await localAvailabilityService.createAppointment({
@@ -200,13 +277,15 @@ export default function QuoteAndBookingSection({
         clientPhone: selection.clientPhone?.trim() || '',
         serviceId: calculation.service.id,
         serviceName: calculation.service.name,
-        sizeLabel: calculation.sizeOption.label,
-        quantity: selection.quantity,
+        sizeLabel: registeredSizeLabel,
+        quantity: safeQuantity,
         zoneId: calculation.zone.id,
         zoneName: calculation.zone.name,
         sectorOrAddress: selection.specificSectorOrAddress.trim(),
         estimatedDisplay: calculation.estimatedDisplay,
-        hasPetAddon: selection.hasPetStainsOrOdor,
+        hasPetAddon:
+          calculation.service.supportsPetAddon &&
+          Boolean(selection.hasPetStainsOrOdor),
         dateIso: activeDay.dateIso,
         timeSlotId: booking.timeSlotId,
         timeLabel: reservedTimeLabel,
@@ -216,22 +295,41 @@ export default function QuoteAndBookingSection({
       });
 
       setSelectedSlot(null);
-      setConfirmedWhatsappUrl(reservedWhatsappUrl);
-      setBookingFeedback(
-        reservedTimeLabel
-          ? `Horario apartado para el ${activeDay.fullDateLabel} a las ${reservedTimeLabel}. Toca el botón de WhatsApp para enviarnos tu solicitud.`
-          : 'Solicitud registrada como pendiente de coordinar horario. Toca el botón de WhatsApp para enviarla.'
-      );
+      setBookingConfirmation({
+        fingerprint: submitFingerprint,
+        whatsappUrl: reservedWhatsappUrl,
+        feedback: reservedTimeLabel
+          ? `Horario apartado para el ${activeDay.fullDateLabel} a las ${reservedTimeLabel}. Si WhatsApp no se abrió automáticamente, toca el botón para enviar tu solicitud.`
+          : 'Solicitud registrada como pendiente de coordinar horario. Si WhatsApp no se abrió automáticamente, toca el botón para enviarla.',
+      });
+
+      if (typeof document !== 'undefined') {
+        const waLink = document.createElement('a');
+        waLink.href = reservedWhatsappUrl;
+        waLink.target = '_blank';
+        waLink.rel = 'noopener noreferrer';
+        waLink.style.display = 'none';
+        document.body.appendChild(waLink);
+        waLink.click();
+        document.body.removeChild(waLink);
+      }
     } catch (err) {
       const msg =
         err instanceof AvailabilityConflictError
           ? err.message
           : 'No se pudo registrar la reserva. Intenta nuevamente o escríbenos por WhatsApp.';
-      setBookingError(msg);
+      setBookingErrorState({
+        fingerprint: submitFingerprint,
+        message: msg,
+      });
       setSelectedSlot(null);
-      const snapshot = await localAvailabilityService.getSnapshot();
-      setBlockedSlotIds(snapshot.blockedSlots);
-      setHolidayIsos(snapshot.blockedDays);
+      try {
+        const snapshot = await localAvailabilityService.getSnapshot();
+        setBlockedSlotIds(snapshot.blockedSlots);
+        setHolidayIsos(snapshot.blockedDays);
+      } catch {
+        // Mantiene estado actual si falla la recarga de disponibilidad
+      }
     } finally {
       setBookingSubmitting(false);
     }
@@ -477,9 +575,18 @@ export default function QuoteAndBookingSection({
                         }
                         onChange={(e) => {
                           const val = e.target.value;
+                          if (val === '') {
+                            onChangeSelection((prev) => ({
+                              ...prev,
+                              editableCustomRate: null,
+                            }));
+                            return;
+                          }
+                          const parsed = Number(val);
+                          if (!Number.isFinite(parsed) || parsed < 0) return;
                           onChangeSelection((prev) => ({
                             ...prev,
-                            editableCustomRate: val === '' ? null : Number(val),
+                            editableCustomRate: parsed,
                           }));
                         }}
                         className="min-h-[38px] md:min-h-[44px] w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 md:py-2 font-mono text-sm tabular-nums text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-cyan-400"
@@ -697,6 +804,8 @@ export default function QuoteAndBookingSection({
                             onClick={() => {
                               setSelectedDateIso(day.dateIso);
                               setSelectedSlot(null);
+                              setBookingErrorState(null);
+                              setBookingConfirmation(null);
                             }}
                             className={`flex min-h-[58px] min-w-[62px] md:min-h-[72px] md:min-w-[76px] shrink-0 flex-col items-center justify-center rounded-xl border px-2 py-1.5 md:px-3 md:py-2 text-center transition-colors ${
                               day.isClosedDay
@@ -773,12 +882,14 @@ export default function QuoteAndBookingSection({
                             key={slot.id}
                             type="button"
                             disabled={!slot.isAvailable}
-                            onClick={() =>
+                            onClick={() => {
                               setSelectedSlot({
                                 id: slot.id,
                                 label: slot.timeLabel,
-                              })
-                            }
+                              });
+                              setBookingErrorState(null);
+                              setBookingConfirmation(null);
+                            }}
                             title={slot.unavailableReason}
                             className={`flex min-h-[40px] md:min-h-[52px] flex-col items-center justify-center rounded-xl border px-1.5 py-1.5 md:px-3 md:py-2 text-center transition-colors ${
                               !slot.isAvailable
@@ -972,8 +1083,8 @@ export default function QuoteAndBookingSection({
                     {bookingSubmitting
                       ? 'Verificando disponibilidad...'
                       : booking.timeLabel
-                      ? 'Apartar horario y preparar WhatsApp'
-                      : 'Registrar solicitud y preparar WhatsApp'}
+                      ? 'Apartar horario y enviar por WhatsApp'
+                      : 'Registrar solicitud y enviar por WhatsApp'}
                   </span>
                 </button>
 

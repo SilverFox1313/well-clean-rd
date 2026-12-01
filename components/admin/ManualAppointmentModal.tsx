@@ -85,6 +85,9 @@ export default function ManualAppointmentModal({
     const svc = SERVICES_CATALOG.find((s) => s.id === nextId) ?? SERVICES_CATALOG[0];
     setServiceId(svc.id);
     setSizeOptionId(svc.sizeOptions[0].id);
+    if (!svc.supportsPetAddon) {
+      setHasPetAddon(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -125,7 +128,7 @@ export default function ManualAppointmentModal({
         zoneName: selectedZone.name,
         sectorOrAddress: sectorOrAddress.trim(),
         estimatedDisplay,
-        hasPetAddon,
+        hasPetAddon: selectedService.supportsPetAddon ? hasPetAddon : false,
         dateIso: activeDayObj.dateIso,
         timeSlotId: chosenSlot ? chosenSlot.id : null,
         timeLabel: chosenSlot ? chosenSlot.timeLabel : null,

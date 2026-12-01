@@ -29,7 +29,8 @@ export function calculateQuote(selection: QuoteSelection): QuoteCalculation {
   const zone =
     COVERAGE_ZONES.find((z) => z.id === selection.zoneId) ?? COVERAGE_ZONES[0];
 
-  const qty = Math.max(1, Math.min(20, selection.quantity || 1));
+  const qty = Math.max(1, Math.min(20, Math.floor(Number(selection.quantity) || 1)));
+  const hasPetAddon = service.supportsPetAddon && Boolean(selection.hasPetStainsOrOdor);
 
   let confirmedBaseTotal: number | null = null;
   let usingEditableDraftRate = false;
@@ -38,6 +39,7 @@ export function calculateQuote(selection: QuoteSelection): QuoteCalculation {
     confirmedBaseTotal = sizeOption.confirmedPrice * qty;
   } else if (
     selection.editableCustomRate !== null &&
+    Number.isFinite(selection.editableCustomRate) &&
     selection.editableCustomRate > 0
   ) {
     confirmedBaseTotal = selection.editableCustomRate * qty;
@@ -56,7 +58,7 @@ export function calculateQuote(selection: QuoteSelection): QuoteCalculation {
     );
   }
 
-  if (selection.hasPetStainsOrOdor) {
+  if (hasPetAddon) {
     pendingReasons.push(
       'Extra por orina/pelos de mascotas (productos especiales con costo adicional por confirmar)'
     );
@@ -71,7 +73,7 @@ export function calculateQuote(selection: QuoteSelection): QuoteCalculation {
   let estimatedDisplay = 'Cotización por confirmar';
   if (confirmedBaseTotal !== null) {
     const baseStr = formatCurrencyRD(confirmedBaseTotal);
-    const hasExtras = selection.hasPetStainsOrOdor || zone.hasExtraTransferFee;
+    const hasExtras = hasPetAddon || zone.hasExtraTransferFee;
     estimatedDisplay = hasExtras
       ? `${baseStr} + adicionales por confirmar`
       : baseStr;
@@ -81,7 +83,7 @@ export function calculateQuote(selection: QuoteSelection): QuoteCalculation {
     ? 'Recargo adicional por confirmar'
     : 'Sin costo adicional';
 
-  const petAddonDisplay = selection.hasPetStainsOrOdor
+  const petAddonDisplay = hasPetAddon
     ? 'Sí (requiere productos especiales · costo adicional por confirmar)'
     : 'No seleccionado';
 
@@ -204,14 +206,14 @@ export function generateSlotsForDay(
     BUSINESS_INFO.schedule.minAdvanceHours * 60 * 60 * 1000;
   const earliestAllowedTime = now.getTime() + minAdvanceMs;
 
-  const [y, m, d] = day.dateIso.split('-').map(Number);
   const slots: TimeSlotOption[] = [];
 
   for (let h = startHour; h <= lastStartHour; h++) {
-    const slotDate = new Date(y, m - 1, d, h, 0, 0, 0);
     const time24 = `${String(h).padStart(2, '0')}:00`;
     const slotId = `${day.dateIso}_${time24}`;
-    const isPastMinAdvance = slotDate.getTime() < earliestAllowedTime;
+    const slotTimestamp = Date.parse(`${day.dateIso}T${time24}:00-04:00`);
+    const isPastMinAdvance =
+      Number.isNaN(slotTimestamp) || slotTimestamp < earliestAllowedTime;
     const isManuallyBlocked = manuallyBlockedSlotIds.includes(slotId);
     const isAvailable = !isPastMinAdvance && !isManuallyBlocked;
 
@@ -387,15 +389,18 @@ export function buildWhatsAppMessage(params: {
     lines.push(`• Teléfono: ${selection.clientPhone.trim()}`);
   }
 
+  const qty = Math.max(1, Math.min(20, Math.floor(Number(selection.quantity) || 1)));
+
   lines.push(
     `• Servicio: ${service.name}`,
     `• Tamaño / Modalidad: ${sizeOption.label}`,
-    `• Cantidad: ${selection.quantity}`
+    `• Cantidad: ${qty}`
   );
 
-  if (service.supportsCarpetMode && selection.carpetMode) {
+  if (service.supportsCarpetMode) {
+    const effectiveCarpetMode = selection.carpetMode ?? 'profundo_retiro';
     const carpetModeText =
-      selection.carpetMode === 'profundo_retiro'
+      effectiveCarpetMode === 'profundo_retiro'
         ? 'Lavado profundo con retiro (entrega en 7 días, sin domingos/feriados/lluvia)'
         : 'Lavado de mantenimiento en el lugar (queda húmeda)';
     lines.push(`• Modalidad alfombra: ${carpetModeText}`);

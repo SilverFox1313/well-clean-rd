@@ -23,22 +23,61 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
+const SITE_URL = 'https://www.somoswellcleanrd.com';
+const SITE_TITLE =
+  'Well Clean RD | Limpiezas Profundas e Higienización en Santo Domingo';
+const SITE_DESCRIPTION =
+  'Servicio profesional de limpieza profunda e higienización en Santo Domingo: muebles, colchones, alfombras, cortinas, toldos, hogares, empresas, post-remodelación y Airbnb.';
+
 export const metadata: Metadata = {
-  title: 'Well Clean RD | Limpiezas Profundas e Higienización en Santo Domingo',
-  description:
-    'Servicio profesional de limpieza profunda e higienización en Santo Domingo: muebles, colchones, alfombras, cortinas, toldos, hogares, empresas, post-remodelación y Airbnb.',
+  metadataBase: new URL(SITE_URL),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: SITE_URL,
+  },
   openGraph: {
-    title: 'Well Clean RD | Limpiezas Profundas e Higienización en Santo Domingo',
+    type: 'website',
+    locale: 'es_DO',
+    url: SITE_URL,
+    siteName: 'Well Clean RD',
+    title: SITE_TITLE,
     description:
       'Cotiza y agenda tu limpieza profunda de muebles, colchones, alfombras, cortinas, toldos, post-remodelación y Airbnb en Santo Domingo.',
-    type: 'website',
+    images: [
+      {
+        url: '/og-image.jpg',
+        width: 1200,
+        height: 630,
+        alt: 'Well Clean RD — Limpiezas profundas e higienización en Santo Domingo',
+        type: 'image/jpeg',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Well Clean RD | Limpiezas Profundas e Higienización en Santo Domingo',
+    title: SITE_TITLE,
     description:
       'Cotiza y agenda tu limpieza profunda en Santo Domingo vía WhatsApp.',
+    images: ['/og-image.jpg'],
   },
+};
+
+const STRUCTURED_DATA = {
+  '@context': 'https://schema.org',
+  '@type': 'LocalBusiness',
+  name: 'Well Clean RD',
+  url: SITE_URL,
+  image: `${SITE_URL}/og-image.jpg`,
+  description: SITE_DESCRIPTION,
+  telephone: '+1-829-433-1111',
+  address: {
+    '@type': 'PostalAddress',
+    addressLocality: 'Santo Domingo',
+    addressCountry: 'DO',
+  },
+  areaServed: 'Santo Domingo, República Dominicana',
+  sameAs: ['https://instagram.com/well.cleanrd'],
 };
 
 const THEME_INIT_SCRIPT = `
@@ -75,6 +114,10 @@ export default function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
+        />
       </head>
       <body
         suppressHydrationWarning

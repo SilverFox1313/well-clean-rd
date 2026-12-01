@@ -109,9 +109,25 @@ export default function CoverageSection({
   selectedZoneId,
   onSelectZoneForQuote,
 }: CoverageSectionProps) {
-  const [inspectedZoneId, setInspectedZoneId] = useState<string>(
-    selectedZoneId || 'zona-metropolitana'
-  );
+  const [inspectionOverride, setInspectionOverride] = useState<{
+    forSelectedZoneId: string | undefined;
+    zoneId: string;
+  }>({
+    forSelectedZoneId: selectedZoneId,
+    zoneId: selectedZoneId || 'zona-metropolitana',
+  });
+
+  const inspectedZoneId =
+    inspectionOverride.forSelectedZoneId === selectedZoneId
+      ? inspectionOverride.zoneId
+      : selectedZoneId || 'zona-metropolitana';
+
+  const setInspectedZoneId = (zoneId: string) => {
+    setInspectionOverride({
+      forSelectedZoneId: selectedZoneId,
+      zoneId,
+    });
+  };
 
   const activeZone: CoverageZone =
     COVERAGE_ZONES.find((z) => z.id === inspectedZoneId) ?? COVERAGE_ZONES[0];

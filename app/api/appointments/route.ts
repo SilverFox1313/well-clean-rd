@@ -60,6 +60,98 @@ function mapRowToAppointment(row: Record<string, unknown>): AppointmentRecord {
   };
 }
 
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+  const rawDate = searchParams.get('date');
+  let dateFilter: string | null = null;
+
+  if (rawDate !== null && rawDate !== '') {
+    const sanitizedDate = sanitizeText(rawDate, 16);
+    const { valid } = isValidCalendarDate(sanitizedDate);
+    if (!valid) {
+      return NextResponse.json(
+        { error: 'El parámetro de fecha no tiene un formato válido (YYYY-MM-DD).' },
+        { status: 400 }
+      );
+    }
+    dateFilter = sanitizedDate;
+  }
+
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return NextResponse.json(
+      {
+        fallback: true,
+        error: 'Supabase no está configurado en el servidor.',
+      },
+      { status: 503 }
+    );
+  }
+
+  const daysQuery = admin.from('blocked_days').select('date_iso');
+
+  const slotsBaseQuery = admin.from('blocked_slots').select('slot_id');
+  const slotsQuery = dateFilter
+    ? slotsBaseQuery.eq('date_iso', dateFilter)
+    : slotsBaseQuery;
+
+  const apptsBaseQuery = admin
+    .from('appointments')
+    .select('time_slot_id')
+    .neq('status', 'cancelada')
+    .not('time_slot_id', 'is', null);
+  const apptsQuery = dateFilter
+    ? apptsBaseQuery.eq('date_iso', dateFilter)
+    : apptsBaseQuery;
+
+  const [daysRes, slotsRes, apptsRes] = await Promise.all([
+    daysQuery,
+    slotsQuery,
+    apptsQuery,
+  ]);
+
+  if (daysRes.error || slotsRes.error || apptsRes.error) {
+    return NextResponse.json(
+      { error: 'No se pudo consultar la disponibilidad de horarios en Supabase.' },
+      { status: 500 }
+    );
+  }
+
+  const blockedDays = Array.from(
+    new Set(
+      (daysRes.data ?? [])
+        .map((r) => r.date_iso)
+        .filter((v): v is string => typeof v === 'string')
+    )
+  );
+
+  const manualBlockedSlots = (slotsRes.data ?? [])
+    .map((r) => r.slot_id)
+    .filter((v): v is string => typeof v === 'string');
+
+  const bookedSlots = (apptsRes.data ?? [])
+    .map((r) => r.time_slot_id)
+    .filter((v): v is string => typeof v === 'string');
+
+  const blockedSlots = Array.from(
+    new Set([...manualBlockedSlots, ...bookedSlots])
+  );
+
+  return NextResponse.json(
+    {
+      date: dateFilter,
+      blockedDays,
+      blockedSlots,
+      storageMode: 'supabase',
+    },
+    {
+      headers: {
+        'Cache-Control': 'no-store',
+      },
+    }
+  );
+}
+
 export async function POST(req: NextRequest) {
   const admin = getSupabaseAdminClient();
   if (!admin) {
@@ -187,13 +279,22 @@ export async function POST(req: NextRequest) {
   }
 
   if (timeSlotId) {
-    const slotCheck = await admin
-      .from('blocked_slots')
-      .select('slot_id')
-      .eq('slot_id', timeSlotId)
-      .maybeSingle();
+    const [slotCheck, existingAppointment] = await Promise.all([
+      admin
+        .from('blocked_slots')
+        .select('slot_id')
+        .eq('slot_id', timeSlotId)
+        .maybeSingle(),
+      admin
+        .from('appointments')
+        .select('id')
+        .eq('time_slot_id', timeSlotId)
+        .neq('status', 'cancelada')
+        .limit(1)
+        .maybeSingle(),
+    ]);
 
-    if (slotCheck.error) {
+    if (slotCheck.error || existingAppointment.error) {
       return NextResponse.json(
         { error: 'No se pudo verificar la disponibilidad del horario.' },
         { status: 500 }
@@ -205,6 +306,17 @@ export async function POST(req: NextRequest) {
         {
           code: 'SLOT_BLOCKED',
           error: 'Este horario acaba de ser bloqueado. Por favor elige otro bloque.',
+        },
+        { status: 409 }
+      );
+    }
+
+    if (existingAppointment.data) {
+      return NextResponse.json(
+        {
+          code: 'SLOT_ALREADY_BOOKED',
+          error:
+            'Este horario acaba de ser reservado por otro cliente. Selecciona otro bloque disponible.',
         },
         { status: 409 }
       );
