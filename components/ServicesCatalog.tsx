@@ -13,10 +13,26 @@ interface ServicesCatalogProps {
 
 type CategoryTab = ServiceCategory | 'Todos';
 
-const CATEGORY_TABS: Array<{ id: CategoryTab; label: string }> = [
-  { id: 'Tapicería y Textiles', label: 'Tapicería y Textiles' },
-  { id: 'Espacios y Propiedades', label: 'Espacios y Propiedades' },
-  { id: 'Todos', label: 'Ver todos' },
+const CATEGORY_TABS: Array<{
+  id: CategoryTab;
+  label: string;
+  mobileLabel: string;
+}> = [
+  {
+    id: 'Tapicería y Textiles',
+    label: 'Tapicería y Textiles',
+    mobileLabel: 'Tapicería',
+  },
+  {
+    id: 'Espacios y Propiedades',
+    label: 'Espacios y Propiedades',
+    mobileLabel: 'Espacios',
+  },
+  {
+    id: 'Todos',
+    label: 'Ver todos',
+    mobileLabel: 'Todos',
+  },
 ];
 
 export default function ServicesCatalog({
@@ -58,11 +74,11 @@ export default function ServicesCatalog({
           </p>
         </div>
 
-        {/* Pestañas compactas en fila horizontal alineadas a la izquierda */}
+        {/* Pestañas: 3 columnas completas en móvil y barra izquierda compacta en escritorio */}
         <div
           role="tablist"
           aria-label="Categorías de servicios"
-          className="mt-5 sm:mt-6 inline-flex max-w-full flex-row items-center justify-start gap-1 overflow-x-auto rounded-xl sm:rounded-2xl border border-slate-200 bg-white p-1 sm:p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-white/10 dark:bg-[#11151B]"
+          className="mt-5 sm:mt-6 grid w-full grid-cols-3 gap-1 rounded-xl sm:rounded-2xl border border-slate-200 bg-white p-1 sm:inline-flex sm:w-auto sm:flex-row sm:items-center sm:justify-start sm:p-1.5 dark:border-white/10 dark:bg-[#11151B]"
         >
           {CATEGORY_TABS.map((tab) => {
             const isActive = activeCategory === tab.id;
@@ -78,13 +94,14 @@ export default function ServicesCatalog({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveCategory(tab.id)}
-                className={`flex min-h-[38px] sm:min-h-[44px] shrink-0 items-center justify-start gap-1.5 sm:gap-2 rounded-lg sm:rounded-xl px-3 sm:px-4 py-1.5 sm:py-2 text-left text-xs sm:text-sm font-semibold transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400 ${
+                className={`flex min-h-[38px] sm:min-h-[44px] items-center justify-center sm:justify-start gap-1 sm:gap-2 rounded-lg sm:rounded-xl px-2 sm:px-4 py-2 text-center sm:text-left text-xs sm:text-sm font-semibold transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-400 ${
                   isActive
                     ? 'bg-cyan-700 text-white shadow-xs dark:bg-teal-500 dark:text-[#061312] dark:shadow-none'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950 dark:text-[#A1A8B3] dark:hover:bg-white/5 dark:hover:text-[#F4F4F6]'
                 }`}
               >
-                <span>{tab.label}</span>
+                <span className="sm:hidden">{tab.mobileLabel}</span>
+                <span className="hidden sm:inline">{tab.label}</span>
                 <span
                   className={`font-mono text-[11px] sm:text-xs tabular-nums ${
                     isActive
