@@ -116,6 +116,11 @@ export default function CoverageSection({
   const activeZone: CoverageZone =
     COVERAGE_ZONES.find((z) => z.id === inspectedZoneId) ?? COVERAGE_ZONES[0];
 
+  const displayZoneName =
+    activeZone.id === 'zona-metropolitana'
+      ? 'Zona Metropolitana'
+      : activeZone.name;
+
   const handleChooseZone = (zoneId: string) => {
     setInspectedZoneId(zoneId);
     onSelectZoneForQuote(zoneId);
@@ -143,37 +148,37 @@ export default function CoverageSection({
   return (
     <section
       id="cobertura"
-      className="border-b border-slate-200 bg-slate-50 py-14 sm:py-20 dark:border-white/10 dark:bg-[#090B0E]"
+      className="border-b border-slate-200 bg-slate-50 py-9 md:py-20 dark:border-white/10 dark:bg-[#090B0E]"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Encabezado alineado a la izquierda */}
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-3 md:gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <p className="text-xs sm:text-sm font-medium text-cyan-700 dark:text-teal-400">
               Cobertura Geográfica
             </p>
-            <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-[#F4F4F6] text-balance">
+            <h2 className="mt-1 md:mt-1.5 font-display text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-[#F4F4F6] text-balance">
               Cobertura en Santo Domingo y zonas con traslado adicional.
             </h2>
-            <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-[#A1A8B3]">
-              Toca o pasa el cursor por cualquier región iluminada del mapa para ver su
+            <p className="mt-2 hidden md:block text-sm sm:text-base text-slate-600 dark:text-[#A1A8B3]">
+              Haz clic o toca cualquier región iluminada del mapa para ver su
               condición de traslado y seleccionarla en el cotizador.
             </p>
           </div>
 
           {/* Leyenda mínima de solo 2 indicadores */}
-          <div className="flex flex-wrap items-center gap-5 text-xs sm:text-sm text-slate-700 dark:text-[#CBD5E1] shrink-0">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 md:gap-5 text-xs sm:text-sm text-slate-700 dark:text-[#CBD5E1] shrink-0">
+            <div className="flex items-center gap-1.5 md:gap-2">
               <span
                 aria-hidden="true"
-                className="h-3 w-3 rounded-sm bg-cyan-600 dark:bg-teal-400"
+                className="h-2.5 w-2.5 md:h-3 md:w-3 rounded-sm bg-cyan-600 dark:bg-teal-400"
               />
               <span>Cobertura base sin costo adicional</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 md:gap-2">
               <span
                 aria-hidden="true"
-                className="h-3 w-3 rounded-sm bg-amber-400 dark:bg-amber-300"
+                className="h-2.5 w-2.5 md:h-3 md:w-3 rounded-sm bg-amber-400 dark:bg-amber-300"
               />
               <span>Zonas con recargo por traslado</span>
             </div>
@@ -181,14 +186,14 @@ export default function CoverageSection({
         </div>
 
         {/* Mapa SVG interactivo + Tarjeta/Tooltip de zona seleccionada */}
-        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+        <div className="mt-4 md:mt-8 grid grid-cols-1 gap-3 md:gap-6 lg:grid-cols-12 lg:items-start">
           {/* Mapa SVG de República Dominicana */}
-          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100/75 p-3 sm:p-5 lg:col-span-8 dark:border-white/10 dark:bg-[#0D1117]">
+          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100/75 p-2 md:p-5 lg:col-span-8 dark:border-white/10 dark:bg-[#0D1117]">
             <svg
               viewBox="0 0 800 515"
               role="img"
               aria-label="Mapa interactivo de cobertura de Well Clean RD en República Dominicana"
-              className="h-auto w-full select-none"
+              className="h-auto max-h-[240px] sm:max-h-[280px] md:max-h-none w-full select-none"
             >
               {/* Provincias fuera de cobertura (neutro discreto) */}
               <g aria-label="Provincias fuera de cobertura directa">
@@ -253,9 +258,13 @@ export default function CoverageSection({
                   tabIndex={0}
                   role="button"
                   aria-label="Baní: Recargo adicional por traslado"
-                  onMouseEnter={() => setInspectedZoneId('bani')}
-                  onFocus={() => setInspectedZoneId('bani')}
                   onClick={() => setInspectedZoneId('bani')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setInspectedZoneId('bani');
+                    }
+                  }}
                   className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
                     'bani'
                   )}`}
@@ -269,9 +278,13 @@ export default function CoverageSection({
                   tabIndex={0}
                   role="button"
                   aria-label="San Cristóbal: Recargo adicional por traslado"
-                  onMouseEnter={() => setInspectedZoneId('san-cristobal')}
-                  onFocus={() => setInspectedZoneId('san-cristobal')}
                   onClick={() => setInspectedZoneId('san-cristobal')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setInspectedZoneId('san-cristobal');
+                    }
+                  }}
                   className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
                     'san-cristobal'
                   )}`}
@@ -285,9 +298,13 @@ export default function CoverageSection({
                   tabIndex={0}
                   role="button"
                   aria-label="Gran Santo Domingo (zonas con recargo por traslado)"
-                  onMouseEnter={() => setInspectedZoneId('distrito-nacional')}
-                  onFocus={() => setInspectedZoneId('distrito-nacional')}
                   onClick={() => setInspectedZoneId('distrito-nacional')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setInspectedZoneId('distrito-nacional');
+                    }
+                  }}
                   className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
                     'distrito-nacional'
                   )}`}
@@ -302,9 +319,13 @@ export default function CoverageSection({
                   tabIndex={0}
                   role="button"
                   aria-label="Zona Metropolitana: Cobertura base sin costo adicional"
-                  onMouseEnter={() => setInspectedZoneId('zona-metropolitana')}
-                  onFocus={() => setInspectedZoneId('zona-metropolitana')}
                   onClick={() => setInspectedZoneId('zona-metropolitana')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setInspectedZoneId('zona-metropolitana');
+                    }
+                  }}
                   className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
                     'zona-metropolitana',
                     true
@@ -319,9 +340,13 @@ export default function CoverageSection({
                   tabIndex={0}
                   role="button"
                   aria-label="Boca Chica: Recargo adicional por traslado"
-                  onMouseEnter={() => setInspectedZoneId('boca-chica')}
-                  onFocus={() => setInspectedZoneId('boca-chica')}
                   onClick={() => setInspectedZoneId('boca-chica')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setInspectedZoneId('boca-chica');
+                    }
+                  }}
                   className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
                     'boca-chica'
                   )}`}
@@ -335,9 +360,13 @@ export default function CoverageSection({
                   tabIndex={0}
                   role="button"
                   aria-label="Juan Dolio: Recargo adicional por traslado"
-                  onMouseEnter={() => setInspectedZoneId('juan-dolio')}
-                  onFocus={() => setInspectedZoneId('juan-dolio')}
                   onClick={() => setInspectedZoneId('juan-dolio')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setInspectedZoneId('juan-dolio');
+                    }
+                  }}
                   className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
                     'juan-dolio'
                   )}`}
@@ -351,9 +380,13 @@ export default function CoverageSection({
                   tabIndex={0}
                   role="button"
                   aria-label="Bávaro / Punta Cana: Recargo adicional por traslado"
-                  onMouseEnter={() => setInspectedZoneId('bavaro-punta-cana')}
-                  onFocus={() => setInspectedZoneId('bavaro-punta-cana')}
                   onClick={() => setInspectedZoneId('bavaro-punta-cana')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setInspectedZoneId('bavaro-punta-cana');
+                    }
+                  }}
                   className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
                     'bavaro-punta-cana'
                   )}`}
@@ -446,9 +479,13 @@ export default function CoverageSection({
                           ? 'Sin costo adicional por traslado'
                           : 'Recargo adicional por traslado'
                       }`}
-                      onMouseEnter={() => setInspectedZoneId(item.zoneId)}
-                      onFocus={() => setInspectedZoneId(item.zoneId)}
                       onClick={() => setInspectedZoneId(item.zoneId)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setInspectedZoneId(item.zoneId);
+                        }
+                      }}
                       className="cursor-pointer focus:outline-none"
                     >
                       <rect
@@ -482,8 +519,49 @@ export default function CoverageSection({
             </svg>
           </div>
 
-          {/* Tarjeta / Tooltip limpia de la zona activa */}
-          <aside className="lg:col-span-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#11151B]">
+          {/* Barra compacta de zona seleccionada (vista móvil) */}
+          <div className="block md:hidden rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-white/10 dark:bg-[#11151B]">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start gap-1.5">
+                  <MapPin
+                    className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                      activeZone.hasExtraTransferFee
+                        ? 'text-amber-600 dark:text-amber-300'
+                        : 'text-cyan-700 dark:text-teal-400'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="break-words font-display text-sm font-bold leading-snug text-slate-900 dark:text-[#F4F4F6]">
+                    {displayZoneName}
+                  </span>
+                </div>
+                <p
+                  className={`mt-0.5 pl-5 text-xs font-medium leading-snug ${
+                    activeZone.hasExtraTransferFee
+                      ? 'text-amber-700 dark:text-amber-300'
+                      : 'text-cyan-700 dark:text-teal-300'
+                  }`}
+                >
+                  {activeZone.hasExtraTransferFee
+                    ? 'Recargo adicional por traslado'
+                    : 'RD$0 incluido'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleChooseZone(activeZone.id)}
+                className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-300"
+              >
+                <span>Cotizar</span>
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          {/* Tarjeta / Tooltip limpia de la zona activa (vista escritorio) */}
+          <aside className="hidden md:block lg:col-span-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#11151B]">
             <div className="flex items-center gap-2 text-xs font-medium">
               <MapPin
                 className={`h-4 w-4 shrink-0 ${
@@ -506,8 +584,8 @@ export default function CoverageSection({
               </span>
             </div>
 
-            <h3 className="mt-3 font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[#F4F4F6]">
-              {activeZone.name}
+            <h3 className="mt-3 break-words font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-[#F4F4F6]">
+              {displayZoneName}
             </h3>
 
             <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-[#B2BAC6]">
