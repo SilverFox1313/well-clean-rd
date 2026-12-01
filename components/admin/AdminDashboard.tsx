@@ -165,10 +165,12 @@ export default function AdminDashboard() {
     };
     window.addEventListener(AVAILABILITY_UPDATED_EVENT, handleSync);
     window.addEventListener('storage', handleSync);
+    window.addEventListener('focus', handleSync);
     return () => {
       active = false;
       window.removeEventListener(AVAILABILITY_UPDATED_EVENT, handleSync);
       window.removeEventListener('storage', handleSync);
+      window.removeEventListener('focus', handleSync);
     };
   }, [auth.authenticated, loadAvailabilityData]);
 
@@ -266,6 +268,9 @@ export default function AdminDashboard() {
   }, [appointments, appointmentFilter, todayIso]);
 
   const metrics = useMemo(() => {
+    const activeCount = appointments.filter(
+      (a) => a.status !== 'cancelada'
+    ).length;
     const todayCount = appointments.filter(
       (a) => a.dateIso === todayIso && a.status !== 'cancelada'
     ).length;
@@ -276,6 +281,7 @@ export default function AdminDashboard() {
       (a) => a.status === 'confirmada'
     ).length;
     return {
+      activeCount,
       todayCount,
       pendingCount,
       confirmedCount,
@@ -328,6 +334,9 @@ export default function AdminDashboard() {
         appointmentId,
         status,
         true
+      );
+      setAppointments((prev) =>
+        prev.map((a) => (a.id === appointmentId ? { ...a, status } : a))
       );
       await loadAvailabilityData();
     } catch (err) {
@@ -503,7 +512,7 @@ export default function AdminDashboard() {
                   : 'hover:text-slate-950 dark:hover:text-slate-100'
               }`}
             >
-              Citas ({appointments.length})
+              Citas ({metrics.activeCount})
             </button>
             <Link
               href="/"
@@ -621,7 +630,7 @@ export default function AdminDashboard() {
                   : 'text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-[#131d26] dark:hover:text-slate-100'
               }`}
             >
-              Citas ({appointments.length})
+              Citas ({metrics.activeCount})
             </button>
           </div>
 
