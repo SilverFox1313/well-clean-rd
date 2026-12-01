@@ -109,8 +109,8 @@ export default function HeroSection() {
           </motion.div>
         </div>
 
-        {/* Franja inferior compacta de 3 columnas (móvil y escritorio) */}
-        <div className="mt-10 grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-white/10 dark:bg-white/10">
+        {/* Franja inferior compacta de 3 columnas (vista móvil) */}
+        <div className="mt-10 grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-white/10 dark:bg-white/10 md:hidden">
           <div className="flex flex-col items-center justify-center bg-white px-2 py-3.5 text-center sm:items-start sm:p-5 sm:text-left dark:bg-[#11151B]">
             <CalendarDays
               className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-cyan-700 dark:text-teal-400"
@@ -147,6 +147,57 @@ export default function HeroSection() {
             </p>
             <p className="mt-0.5 font-mono text-[11px] sm:text-sm font-medium tabular-nums leading-tight text-slate-600 dark:text-[#94A3B8] whitespace-nowrap">
               45 min
+            </p>
+          </div>
+        </div>
+
+        {/* Franja inferior detallada de 4 columnas (vista escritorio) */}
+        <div className="mt-10 hidden gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-white/10 dark:bg-white/10 md:grid md:grid-cols-4">
+          <div className="bg-white p-5 dark:bg-[#11151B]">
+            <p className="text-xs font-medium text-slate-500 dark:text-[#8A94A6]">
+              Horario Lunes a Viernes
+            </p>
+            <p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-[#F4F4F6]">
+              9:00 AM - 6:00 PM
+            </p>
+            <p className="mt-1 text-xs text-slate-600 dark:text-[#94A3B8]">
+              Sábados 9:00 AM - 1:00 PM
+            </p>
+          </div>
+
+          <div className="bg-white p-5 dark:bg-[#11151B]">
+            <p className="text-xs font-medium text-slate-500 dark:text-[#8A94A6]">
+              Días no laborables
+            </p>
+            <p className="mt-1.5 font-display text-base font-semibold text-slate-900 dark:text-[#F4F4F6]">
+              Domingos y feriados
+            </p>
+            <p className="mt-1 text-xs text-slate-600 dark:text-[#94A3B8]">
+              Bloqueados en agenda
+            </p>
+          </div>
+
+          <div className="bg-white p-5 dark:bg-[#11151B]">
+            <p className="text-xs font-medium text-slate-500 dark:text-[#8A94A6]">
+              Anticipación mínima
+            </p>
+            <p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-[#F4F4F6]">
+              12 horas previas
+            </p>
+            <p className="mt-1 text-xs text-slate-600 dark:text-[#94A3B8]">
+              Sujeto a disponibilidad
+            </p>
+          </div>
+
+          <div className="bg-white p-5 dark:bg-[#11151B]">
+            <p className="text-xs font-medium text-slate-500 dark:text-[#8A94A6]">
+              Duración mínima
+            </p>
+            <p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-[#F4F4F6]">
+              45 minutos
+            </p>
+            <p className="mt-1 text-xs text-slate-600 dark:text-[#94A3B8]">
+              Varía según el servicio
             </p>
           </div>
         </div>
