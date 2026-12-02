@@ -22,7 +22,7 @@ import {
   formatCurrencyRD,
   formatSizeOptionPriceSuffix,
 } from '@/lib/quote-logic';
-import type { QuoteSelection } from '@/types/wellclean';
+import type { BookingSlotSelection, QuoteSelection } from '@/types/wellclean';
 
 interface BeforeAfterItem {
   id: string;
@@ -109,13 +109,21 @@ export interface QuickQuotePayload {
   quantity: number;
 }
 
+interface BeforeAfterBookingDraft extends BookingSlotSelection {
+  dayLabel?: string;
+}
+
 interface BeforeAfterSectionProps {
   selectedZoneId: string;
+  quoteSelection?: QuoteSelection;
+  userBookingDraft?: BeforeAfterBookingDraft;
   onApplyQuickQuote: (payload: QuickQuotePayload) => void;
 }
 
 export default function BeforeAfterSection({
   selectedZoneId,
+  quoteSelection,
+  userBookingDraft,
   onApplyQuickQuote,
 }: BeforeAfterSectionProps) {
   const [activeTab, setActiveTab] = useState<Record<string, 'before' | 'after'>>({
@@ -209,6 +217,10 @@ export default function BeforeAfterSection({
               quantity: 1,
             };
 
+            const hasExplicitPetSelection = Boolean(
+              serviceItem.supportsPetAddon && quoteSelection?.hasPetStainsOrOdor
+            );
+
             const cardSelection: QuoteSelection = {
               serviceId: serviceItem.id,
               sizeOptionId: cardCfg.sizeOptionId,
@@ -216,11 +228,14 @@ export default function BeforeAfterSection({
               carpetMode: serviceItem.supportsCarpetMode
                 ? 'profundo_retiro'
                 : undefined,
-              hasPetStainsOrOdor: false,
+              hasPetStainsOrOdor: hasExplicitPetSelection,
               zoneId: effectiveZoneId,
-              specificSectorOrAddress: '',
+              specificSectorOrAddress:
+                quoteSelection?.specificSectorOrAddress ?? '',
               editableCustomRate: null,
-              clientNotes: '',
+              clientNotes: quoteSelection?.clientNotes ?? '',
+              clientName: quoteSelection?.clientName,
+              clientPhone: quoteSelection?.clientPhone,
             };
 
             const cardCalculation = calculateQuote(cardSelection);
@@ -228,10 +243,12 @@ export default function BeforeAfterSection({
               selection: cardSelection,
               calculation: cardCalculation,
               booking: {
-                dateIso: '',
-                timeSlotId: null,
-                timeLabel: null,
+                dateIso: userBookingDraft?.dateIso ?? '',
+                timeSlotId: userBookingDraft?.timeSlotId ?? null,
+                timeLabel: userBookingDraft?.timeLabel ?? null,
               },
+              selectedDayLabel: userBookingDraft?.dayLabel,
+              petSelectionExplicit: hasExplicitPetSelection,
             });
             const whatsappUrl = buildWhatsAppUrl(whatsappMessage);
 

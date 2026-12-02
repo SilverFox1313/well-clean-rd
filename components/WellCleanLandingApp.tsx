@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { COVERAGE_ZONES, SERVICES_CATALOG } from '@/data/wellclean-config';
-import type { QuoteSelection } from '@/types/wellclean';
+import type { BookingSlotSelection, QuoteSelection } from '@/types/wellclean';
 import Navbar from '@/components/Navbar';
 import HeroSection from '@/components/HeroSection';
 import BeforeAfterSection, {
@@ -12,6 +12,10 @@ import CoverageSection from '@/components/CoverageSection';
 import QuoteAndBookingSection from '@/components/QuoteAndBookingSection';
 import FaqChatbot from '@/components/FaqChatbot';
 import Footer from '@/components/Footer';
+
+export interface UserBookingDraft extends BookingSlotSelection {
+  dayLabel?: string;
+}
 
 export default function WellCleanLandingApp() {
   const defaultService = SERVICES_CATALOG[0];
@@ -27,6 +31,13 @@ export default function WellCleanLandingApp() {
     specificSectorOrAddress: '',
     editableCustomRate: null,
     clientNotes: '',
+  });
+
+  const [userBookingDraft, setUserBookingDraft] = useState<UserBookingDraft>({
+    dateIso: '',
+    dayLabel: undefined,
+    timeSlotId: null,
+    timeLabel: null,
   });
 
   const handleApplyQuickQuote = (payload: QuickQuotePayload) => {
@@ -71,6 +82,8 @@ export default function WellCleanLandingApp() {
         <HeroSection />
         <BeforeAfterSection
           selectedZoneId={quoteSelection.zoneId}
+          quoteSelection={quoteSelection}
+          userBookingDraft={userBookingDraft}
           onApplyQuickQuote={handleApplyQuickQuote}
         />
         <CoverageSection
@@ -80,6 +93,7 @@ export default function WellCleanLandingApp() {
         <QuoteAndBookingSection
           selection={quoteSelection}
           onChangeSelection={setQuoteSelection}
+          onUserBookingChange={setUserBookingDraft}
         />
         <FaqChatbot />
       </main>

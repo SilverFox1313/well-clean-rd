@@ -9,12 +9,14 @@ import type {
   PricingMode,
   QuoteCalculation,
   QuoteSelection,
+  ServiceItem,
   ServiceSizeOption,
   TimeSlotOption,
 } from '@/types/wellclean';
 
 const SANTO_DOMINGO_OFFSET_MS = -4 * 60 * 60 * 1000;
 const MAX_EDITABLE_CUSTOM_RATE = 10_000_000;
+const MAX_SAFE_WHATSAPP_URL_LENGTH = 1900;
 
 const CURRENCY_FORMATTER = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
@@ -22,6 +24,18 @@ const CURRENCY_FORMATTER = new Intl.NumberFormat('en-US', {
 
 export function formatCurrencyRD(amount: number): string {
   return `RD$${CURRENCY_FORMATTER.format(amount)}`;
+}
+
+export function formatQuantityWithUnit(
+  qty: number,
+  service: ServiceItem,
+  sizeOption?: ServiceSizeOption
+): string {
+  const unit =
+    qty === 1
+      ? sizeOption?.unitName ?? service.unitLabel
+      : service.unitLabel;
+  return `${qty} ${unit}`;
 }
 
 export function formatSizeOptionPriceSuffix(opt: ServiceSizeOption): string {
@@ -56,15 +70,39 @@ export function getSantoDomingoNowParts(now: Date = new Date()): {
   return { year, month, day, dateIso, weekday };
 }
 
+function stripUnpairedSurrogates(value: string): string {
+  let out = '';
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = i + 1 < value.length ? value.charCodeAt(i + 1) : 0;
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        out += value[i] + value[i + 1];
+        i++;
+      }
+    } else if (code < 0xdc00 || code > 0xdfff) {
+      out += value[i];
+    }
+  }
+  return out;
+}
+
 function sanitizeSingleLine(value?: string): string {
   if (!value) return '';
-  return value.replace(/[\u0000-\u001F\u007F]+/g, ' ').trim();
+  return stripUnpairedSurrogates(value)
+    .replace(/[\u0000-\u001F\u007F]+/g, ' ')
+    .trim();
 }
 
 function sanitizeMultiline(value?: string): string {
   if (!value) return '';
-  return value
+  return stripUnpairedSurrogates(value)
+    .replace(/\r\n?/g, '\n')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]+/g, ' ')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .join('\n')
     .trim();
 }
 
@@ -162,6 +200,10 @@ export function calculateQuote(selection: QuoteSelection): QuoteCalculation {
       estimatedDisplay = hasExtras
         ? `Desde ${baseStr} (req. cotización + adicionales)`
         : `Desde ${baseStr} (req. cotización)`;
+    } else if (usingEditableDraftRate) {
+      estimatedDisplay = hasExtras
+        ? `~${baseStr} (tarifa tentativa · sujeta a confirmación + adicionales)`
+        : `~${baseStr} (tarifa tentativa · sujeta a confirmación)`;
     } else {
       estimatedDisplay = hasExtras
         ? `${baseStr} + adicionales por confirmar`
@@ -465,17 +507,41 @@ export function formatIsoDateShort(dateIso: string): string {
   return `${dayNames[dateObj.getUTCDay()]} ${d} ${months[m - 1]} ${y}`;
 }
 
-export function buildWhatsAppMessage(params: {
+function formatNotesLines(notes: string): string[] {
+  if (!notes) return [];
+  const rawLines = notes
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (rawLines.length === 0) return [];
+  if (rawLines.length === 1) {
+    return [`• Notas: ${rawLines[0]}`];
+  }
+  return ['• Notas:', ...rawLines.map((line) => `  ${line}`)];
+}
+
+function buildCoreWhatsAppLines(params: {
   selection: QuoteSelection;
   calculation: QuoteCalculation;
   booking: BookingSlotSelection;
   selectedDayLabel?: string;
-}): string {
-  const { selection, calculation, booking, selectedDayLabel } = params;
+  petSelectionExplicit?: boolean;
+}): {
+  prefixLines: string[];
+  safeNotes: string;
+  suffixLines: string[];
+} {
+  const {
+    selection,
+    calculation,
+    booking,
+    selectedDayLabel,
+    petSelectionExplicit = true,
+  } = params;
   const { service, sizeOption, zone } = calculation;
 
-  const lines: string[] = [
-    `Hola ${BUSINESS_INFO.brandName}, me gustaría solicitar una cotización / reserva:`,
+  const prefixLines: string[] = [
+    `Hola ${BUSINESS_INFO.brandName}, solicito cotización / reserva:`,
     '',
   ];
 
@@ -485,10 +551,10 @@ export function buildWhatsAppMessage(params: {
   const safeNotes = sanitizeMultiline(selection.clientNotes);
 
   if (safeClientName) {
-    lines.push(`• Cliente: ${safeClientName}`);
+    prefixLines.push(`• Cliente: ${safeClientName}`);
   }
   if (safeClientPhone) {
-    lines.push(`• Teléfono: ${safeClientPhone}`);
+    prefixLines.push(`• Teléfono: ${safeClientPhone}`);
   }
 
   const qty = Math.max(
@@ -499,11 +565,11 @@ export function buildWhatsAppMessage(params: {
     )
   );
 
-  lines.push(
+  prefixLines.push(
     `• Servicio: ${service.name}`,
-    `• Tamaño / Modalidad: ${sizeOption.label}`,
+    `• Opción: ${sizeOption.label}`,
     calculation.pricingMode === 'unit_estimate'
-      ? `• Cantidad / Medida: ${qty} ${service.unitLabel}`
+      ? `• Medida / Cant.: ${formatQuantityWithUnit(qty, service, sizeOption)}`
       : `• Cantidad: ${qty}`
   );
 
@@ -511,19 +577,28 @@ export function buildWhatsAppMessage(params: {
     calculation.pricingMode === 'unit_estimate' &&
     sizeOption.confirmedPrice !== null
   ) {
-    lines.push(
-      `• Tarifa unitaria base: ${formatCurrencyRD(
+    prefixLines.push(
+      `• Tarifa base: ${formatCurrencyRD(
         sizeOption.confirmedPrice
-      )}/${calculation.unitLabelForQty} (requiere cotización)`
+      )}/${calculation.unitLabelForQty} (req. cotización)`
     );
   } else if (
     calculation.pricingMode === 'starting_from' &&
     sizeOption.confirmedPrice !== null
   ) {
-    lines.push(
+    prefixLines.push(
       `• Tarifa base: Desde ${formatCurrencyRD(
         sizeOption.confirmedPrice
-      )} (requiere cotización)`
+      )} (req. cotización)`
+    );
+  } else if (
+    calculation.usingEditableDraftRate &&
+    selection.editableCustomRate !== null
+  ) {
+    prefixLines.push(
+      `• Tarifa tentativa (cliente): ${formatCurrencyRD(
+        selection.editableCustomRate
+      )} c/u × ${qty} (sujeta a confirmación)`
     );
   }
 
@@ -531,51 +606,112 @@ export function buildWhatsAppMessage(params: {
     const effectiveCarpetMode = selection.carpetMode ?? 'profundo_retiro';
     const carpetModeText =
       effectiveCarpetMode === 'profundo_retiro'
-        ? 'Lavado profundo con retiro (entrega en 7 días, sin domingos/feriados/lluvia)'
-        : 'Lavado de mantenimiento en el lugar (queda húmeda)';
-    lines.push(`• Modalidad alfombra: ${carpetModeText}`);
+        ? 'Lavado profundo con retiro (7 días, sin dom/feriados/lluvia)'
+        : 'Mantenimiento en sitio (queda húmeda)';
+    prefixLines.push(`• Modalidad alfombra: ${carpetModeText}`);
   }
 
   if (service.supportsPetAddon) {
-    lines.push(
-      `• Manchas/orina o pelos de mascotas: ${
-        selection.hasPetStainsOrOdor
-          ? 'Sí (requiere productos especiales · costo adicional por confirmar)'
-          : 'No'
-      }`
-    );
+    if (selection.hasPetStainsOrOdor) {
+      prefixLines.push(
+        '• Mascotas/orina: Sí (productos especiales · adicional por confirmar)'
+      );
+    } else if (!petSelectionExplicit) {
+      prefixLines.push('• Mascotas/orina: Por confirmar (sin marcar)');
+    } else {
+      prefixLines.push('• Mascotas/orina: No');
+    }
   }
 
   const cleanZoneName =
     zone.id === 'zona-metropolitana' ? 'Zona Metropolitana' : zone.name;
-  lines.push(`• Zona: ${cleanZoneName} (${calculation.transferDisplay})`);
+  prefixLines.push(`• Zona: ${cleanZoneName} (${calculation.transferDisplay})`);
 
   if (safeSector) {
-    lines.push(`• Sector / Dirección ref.: ${safeSector}`);
+    prefixLines.push(`• Sector / Ref.: ${safeSector}`);
   }
 
-  lines.push(`• Estimado referencial: ${calculation.estimatedDisplay}`);
+  prefixLines.push(`• Estimado: ${calculation.estimatedDisplay}`);
 
-  if (booking.timeLabel && selectedDayLabel) {
-    lines.push(`• Fecha y horario preferido: ${selectedDayLabel} a las ${booking.timeLabel}`);
+  const resolvedDayLabel =
+    sanitizeSingleLine(selectedDayLabel) ||
+    (booking.dateIso ? formatIsoDateShort(booking.dateIso) : '');
+
+  if (resolvedDayLabel && booking.timeLabel) {
+    prefixLines.push(
+      `• Fecha y hora: ${resolvedDayLabel} a las ${booking.timeLabel}`
+    );
+  } else if (resolvedDayLabel) {
+    prefixLines.push(
+      `• Fecha y hora: ${resolvedDayLabel} · horario por coordinar`
+    );
   } else {
-    lines.push(`• Fecha y horario preferido: Por coordinar (sujeto a disponibilidad)`);
+    prefixLines.push(
+      '• Fecha y hora: Por coordinar (sujeto a disponibilidad)'
+    );
   }
 
-  if (safeNotes) {
-    lines.push(`• Notas adicionales: ${safeNotes}`);
+  const suffixLines = [
+    '',
+    'Confirmo disponibilidad de corriente eléctrica y agua en el lugar.',
+  ];
+
+  return { prefixLines, safeNotes, suffixLines };
+}
+
+function fitMessageToSafeUrlLength(
+  prefixLines: string[],
+  safeNotes: string,
+  suffixLines: string[]
+): string {
+  const assemble = (notesText: string) =>
+    [...prefixLines, ...formatNotesLines(notesText), ...suffixLines].join('\n');
+
+  const fullMessage = assemble(safeNotes);
+  if (!safeNotes) return fullMessage;
+
+  const baseWaLength = `https://wa.me/${BUSINESS_INFO.whatsappInternational}?text=`.length;
+  if (baseWaLength + encodeURIComponent(fullMessage).length <= MAX_SAFE_WHATSAPP_URL_LENGTH) {
+    return fullMessage;
   }
 
-  lines.push('');
-  lines.push(
-    'Confirmo que en el lugar contamos con corriente eléctrica y agua disponible.'
-  );
+  const codePoints = Array.from(safeNotes);
+  let low = 0;
+  let high = codePoints.length;
+  let bestNotes = '';
 
-  return lines.join('\n');
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const candidateNotes =
+      mid === 0 ? '' : `${codePoints.slice(0, mid).join('').trimEnd()}…`;
+    const candidateMsg = assemble(candidateNotes);
+    const totalLen = baseWaLength + encodeURIComponent(candidateMsg).length;
+
+    if (totalLen <= MAX_SAFE_WHATSAPP_URL_LENGTH) {
+      bestNotes = candidateNotes;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+
+  return assemble(bestNotes);
+}
+
+export function buildWhatsAppMessage(params: {
+  selection: QuoteSelection;
+  calculation: QuoteCalculation;
+  booking: BookingSlotSelection;
+  selectedDayLabel?: string;
+  petSelectionExplicit?: boolean;
+}): string {
+  const { prefixLines, safeNotes, suffixLines } = buildCoreWhatsAppLines(params);
+  return fitMessageToSafeUrlLength(prefixLines, safeNotes, suffixLines);
 }
 
 export function buildWhatsAppUrl(message: string): string {
-  const encoded = encodeURIComponent(message);
+  const safeMessage = stripUnpairedSurrogates(message);
+  const encoded = encodeURIComponent(safeMessage);
   return `https://wa.me/${BUSINESS_INFO.whatsappInternational}?text=${encoded}`;
 }
 

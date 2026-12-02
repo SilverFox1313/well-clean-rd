@@ -25,6 +25,7 @@ import {
   buildWhatsAppUrl,
   calculateQuote,
   formatCurrencyRD,
+  formatQuantityWithUnit,
   formatSizeOptionPriceSuffix,
   generateSlotsForDay,
   generateUpcomingDays,
@@ -35,9 +36,14 @@ import type {
   QuoteSelection,
 } from '@/types/wellclean';
 
+interface QuoteBookingDraft extends BookingSlotSelection {
+  dayLabel?: string;
+}
+
 interface QuoteAndBookingSectionProps {
   selection: QuoteSelection;
   onChangeSelection: (updater: (prev: QuoteSelection) => QuoteSelection) => void;
+  onUserBookingChange?: (draft: QuoteBookingDraft) => void;
 }
 
 const PHONE_CHARS_RE = /^[+\d\s().-]{7,30}$/;
@@ -46,6 +52,7 @@ const MAX_EDITABLE_CUSTOM_RATE = 10_000_000;
 export default function QuoteAndBookingSection({
   selection,
   onChangeSelection,
+  onUserBookingChange,
 }: QuoteAndBookingSectionProps) {
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [blockedSlotIds, setBlockedSlotIds] = useState<string[]>([]);
@@ -349,6 +356,12 @@ export default function QuoteAndBookingSection({
       }
 
       setSelectedSlot(null);
+      onUserBookingChange?.({
+        dateIso: selectedDateIso ? activeDay.dateIso : '',
+        dayLabel: selectedDateIso ? activeDay.fullDateLabel : undefined,
+        timeSlotId: null,
+        timeLabel: null,
+      });
       setBookingConfirmation({
         fingerprint: submitFingerprint,
         whatsappUrl: reservedWhatsappUrl,
@@ -377,6 +390,12 @@ export default function QuoteAndBookingSection({
         message: msg,
       });
       setSelectedSlot(null);
+      onUserBookingChange?.({
+        dateIso: selectedDateIso ? activeDay.dateIso : '',
+        dayLabel: selectedDateIso ? activeDay.fullDateLabel : undefined,
+        timeSlotId: null,
+        timeLabel: null,
+      });
       try {
         const snapshot = await localAvailabilityService.getSnapshot();
         setBlockedSlotIds(snapshot.blockedSlots);
@@ -893,6 +912,12 @@ export default function QuoteAndBookingSection({
                               setSelectedSlot(null);
                               setBookingErrorState(null);
                               setBookingConfirmation(null);
+                              onUserBookingChange?.({
+                                dateIso: day.dateIso,
+                                dayLabel: day.fullDateLabel,
+                                timeSlotId: null,
+                                timeLabel: null,
+                              });
                             }}
                             className={`flex min-h-[58px] min-w-[62px] md:min-h-[72px] md:min-w-[76px] shrink-0 flex-col items-center justify-center rounded-xl border px-2 py-1.5 md:px-3 md:py-2 text-center transition-colors ${
                               day.isClosedDay
@@ -976,6 +1001,12 @@ export default function QuoteAndBookingSection({
                               });
                               setBookingErrorState(null);
                               setBookingConfirmation(null);
+                              onUserBookingChange?.({
+                                dateIso: activeDay.dateIso,
+                                dayLabel: activeDay.fullDateLabel,
+                                timeSlotId: slot.id,
+                                timeLabel: slot.timeLabel,
+                              });
                             }}
                             title={slot.unavailableReason}
                             className={`flex min-h-[40px] md:min-h-[52px] flex-col items-center justify-center rounded-xl border px-1.5 py-1.5 md:px-3 md:py-2 text-center transition-colors ${
@@ -1020,7 +1051,11 @@ export default function QuoteAndBookingSection({
                 <p className="mt-0.5 md:mt-1 text-xs text-slate-600 dark:text-slate-400">
                   {calculation.sizeOption.label} ·{' '}
                   {calculation.pricingMode === 'unit_estimate'
-                    ? `${selection.quantity} ${calculation.service.unitLabel}`
+                    ? formatQuantityWithUnit(
+                        selection.quantity,
+                        calculation.service,
+                        calculation.sizeOption
+                      )
                     : `Cantidad: ${selection.quantity}`}
                 </p>
               </div>
@@ -1032,13 +1067,16 @@ export default function QuoteAndBookingSection({
                       ? 'Tarifa base (desde)'
                       : calculation.pricingMode === 'unit_estimate'
                       ? 'Cálculo por medida'
+                      : calculation.usingEditableDraftRate
+                      ? 'Tarifa tentativa'
                       : 'Tarifa base'}
                   </dt>
                   <dd className="text-right font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                     {calculation.confirmedBaseTotal !== null
                       ? calculation.pricingMode === 'starting_from'
                         ? `Desde ${formatCurrencyRD(calculation.confirmedBaseTotal)}`
-                        : calculation.pricingMode === 'unit_estimate'
+                        : calculation.pricingMode === 'unit_estimate' ||
+                          calculation.usingEditableDraftRate
                         ? `~${formatCurrencyRD(calculation.confirmedBaseTotal)}`
                         : formatCurrencyRD(calculation.confirmedBaseTotal)
                       : 'Por confirmar'}
