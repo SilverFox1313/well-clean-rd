@@ -68,10 +68,11 @@ export async function fetchPublicAvailabilityFromSupabase(): Promise<{
     client.rpc('get_booked_slot_ids'),
   ]);
 
-  if (daysRes.error || slotsRes.error) {
+  if (daysRes.error || slotsRes.error || rpcRes.error) {
     throw new Error(
       daysRes.error?.message ??
         slotsRes.error?.message ??
+        rpcRes.error?.message ??
         'No se pudo leer la disponibilidad desde Supabase.'
     );
   }
@@ -84,7 +85,7 @@ export async function fetchPublicAvailabilityFromSupabase(): Promise<{
     .map((row) => row.slot_id)
     .filter((v): v is string => typeof v === 'string');
 
-  const bookedSlots = rpcRes.error ? [] : extractSlotIdsFromRpc(rpcRes.data);
+  const bookedSlots = extractSlotIdsFromRpc(rpcRes.data);
 
   return {
     blockedDays: Array.from(new Set(blockedDays)),

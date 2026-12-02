@@ -281,7 +281,7 @@ export default function CoverageSection({
                       setInspectedZoneId('bani');
                     }
                   }}
-                  className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
+                  className={`cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 ${getRegionFillClass(
                     'bani'
                   )}`}
                 />
@@ -301,7 +301,7 @@ export default function CoverageSection({
                       setInspectedZoneId('san-cristobal');
                     }
                   }}
-                  className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
+                  className={`cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 ${getRegionFillClass(
                     'san-cristobal'
                   )}`}
                 />
@@ -321,7 +321,7 @@ export default function CoverageSection({
                       setInspectedZoneId('distrito-nacional');
                     }
                   }}
-                  className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
+                  className={`cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 ${getRegionFillClass(
                     'distrito-nacional'
                   )}`}
                 />
@@ -342,7 +342,7 @@ export default function CoverageSection({
                       setInspectedZoneId('zona-metropolitana');
                     }
                   }}
-                  className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
+                  className={`cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 ${getRegionFillClass(
                     'zona-metropolitana',
                     true
                   )}`}
@@ -363,7 +363,7 @@ export default function CoverageSection({
                       setInspectedZoneId('boca-chica');
                     }
                   }}
-                  className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
+                  className={`cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 ${getRegionFillClass(
                     'boca-chica'
                   )}`}
                 />
@@ -383,7 +383,7 @@ export default function CoverageSection({
                       setInspectedZoneId('juan-dolio');
                     }
                   }}
-                  className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
+                  className={`cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 ${getRegionFillClass(
                     'juan-dolio'
                   )}`}
                 />
@@ -403,7 +403,7 @@ export default function CoverageSection({
                       setInspectedZoneId('bavaro-punta-cana');
                     }
                   }}
-                  className={`cursor-pointer transition-colors duration-150 focus:outline-none ${getRegionFillClass(
+                  className={`cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 ${getRegionFillClass(
                     'bavaro-punta-cana'
                   )}`}
                 />
@@ -502,7 +502,7 @@ export default function CoverageSection({
                           setInspectedZoneId(item.zoneId);
                         }
                       }}
-                      className="cursor-pointer focus:outline-none"
+                      className="cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500"
                     >
                       <rect
                         x={item.x}

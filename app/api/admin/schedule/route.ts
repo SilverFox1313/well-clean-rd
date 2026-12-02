@@ -4,6 +4,7 @@ import {
   isAdminRequestAuthenticated,
   verifySameOriginMutation,
 } from '@/lib/admin-auth-server';
+import { formatHour24To12 } from '@/lib/quote-logic';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import type {
   AppointmentRecord,
@@ -13,6 +14,10 @@ import type {
 
 const DATE_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SLOT_ID_RE = /^(\d{4}-\d{2}-\d{2})_(\d{2}):00$/;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PHONE_CHARS_RE = /^[+\d\s().-]{7,30}$/;
+
 const VALID_STATUSES: AppointmentStatus[] = [
   'pendiente',
   'confirmada',
@@ -25,9 +30,41 @@ const VALID_SOURCES: AppointmentSource[] = [
   'otro',
 ];
 
-function sanitizeText(value: unknown, maxLen: number): string {
+function sanitizeSingleLine(value: unknown, maxLen: number): string {
   if (typeof value !== 'string') return '';
-  return value.trim().slice(0, maxLen);
+  return value
+    .replace(/[\u0000-\u001F\u007F]+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function sanitizeMultiline(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function isValidOptionalPhone(phone: string): boolean {
+  if (!phone) return true;
+  if (!PHONE_CHARS_RE.test(phone)) return false;
+  const digits = phone.replace(/\D/g, '');
+  return digits.length >= 7 && digits.length <= 15;
+}
+
+function isValidCalendarDate(dateIso: string): {
+  valid: boolean;
+  weekday: number;
+} {
+  if (!DATE_ISO_RE.test(dateIso)) return { valid: false, weekday: -1 };
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const valid =
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d;
+  return { valid, weekday: dt.getUTCDay() };
 }
 
 function mapRowToAppointment(row: Record<string, unknown>): AppointmentRecord {
@@ -59,7 +96,7 @@ export async function GET(req: NextRequest) {
   if (!isAdminRequestAuthenticated(req)) {
     return NextResponse.json(
       { error: 'No autorizado. Inicia sesión nuevamente.' },
-      { status: 401 }
+      { status: 401, headers: { 'Cache-Control': 'no-store, private' } }
     );
   }
 
@@ -104,14 +141,21 @@ export async function GET(req: NextRequest) {
     .filter((a) => a.status !== 'cancelada' && Boolean(a.timeSlotId))
     .map((a) => a.timeSlotId as string);
 
-  return NextResponse.json({
-    blockedDays: Array.from(new Set(blockedDays)),
-    manualBlockedSlots: Array.from(new Set(manualBlockedSlots)),
-    blockedSlots: Array.from(
-      new Set([...manualBlockedSlots, ...activeAppointmentSlots])
-    ),
-    appointments,
-  });
+  return NextResponse.json(
+    {
+      blockedDays: Array.from(new Set(blockedDays)),
+      manualBlockedSlots: Array.from(new Set(manualBlockedSlots)),
+      blockedSlots: Array.from(
+        new Set([...manualBlockedSlots, ...activeAppointmentSlots])
+      ),
+      appointments,
+    },
+    {
+      headers: {
+        'Cache-Control': 'no-store, private',
+      },
+    }
+  );
 }
 
 export async function POST(req: NextRequest) {
@@ -147,13 +191,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const actionType = sanitizeText(body.type, 40);
+  const actionType = sanitizeSingleLine(body.type, 40);
 
   if (actionType === 'block_day') {
-    const dateIso = sanitizeText(body.dateIso, 16);
-    if (!DATE_ISO_RE.test(dateIso)) {
+    const dateIso = sanitizeSingleLine(body.dateIso, 16);
+    const { valid, weekday } = isValidCalendarDate(dateIso);
+    if (!valid || weekday === 0) {
       return NextResponse.json(
-        { error: 'Fecha inválida.' },
+        { error: 'Fecha laboral inválida para bloqueo.' },
         { status: 400 }
       );
     }
@@ -172,10 +217,21 @@ export async function POST(req: NextRequest) {
   }
 
   if (actionType === 'block_slot') {
-    const slotId = sanitizeText(body.slotId, 32);
+    const slotId = sanitizeSingleLine(body.slotId, 32);
     const match = SLOT_ID_RE.exec(slotId);
+    const datePart = match?.[1] ?? '';
     const hour = match ? Number(match[2]) : -1;
-    if (!match || !Number.isInteger(hour) || hour < 9 || hour > 17) {
+    const { valid, weekday } = isValidCalendarDate(datePart);
+    const maxHour = weekday === 6 ? 12 : 17;
+
+    if (
+      !match ||
+      !valid ||
+      weekday === 0 ||
+      !Number.isInteger(hour) ||
+      hour < 9 ||
+      hour > maxHour
+    ) {
       return NextResponse.json(
         { error: 'Identificador de horario inválido.' },
         { status: 400 }
@@ -185,7 +241,7 @@ export async function POST(req: NextRequest) {
     const res = await admin.from('blocked_slots').upsert(
       {
         slot_id: slotId,
-        date_iso: match[1],
+        date_iso: datePart,
         time_24: `${match[2]}:00`,
       },
       { onConflict: 'slot_id' }
@@ -201,7 +257,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (actionType === 'create_appointment') {
-    const clientName = sanitizeText(body.clientName, 100);
+    const clientName = sanitizeSingleLine(body.clientName, 100);
     if (!clientName) {
       return NextResponse.json(
         { error: 'El nombre del cliente es obligatorio.' },
@@ -209,7 +265,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const serviceId = sanitizeText(body.serviceId, 64);
+    const clientPhone = sanitizeSingleLine(body.clientPhone, 30);
+    if (!isValidOptionalPhone(clientPhone)) {
+      return NextResponse.json(
+        { error: 'El teléfono ingresado no tiene un formato válido.' },
+        { status: 400 }
+      );
+    }
+
+    const serviceId = sanitizeSingleLine(body.serviceId, 64);
     const service = SERVICES_CATALOG.find((s) => s.id === serviceId);
     if (!service) {
       return NextResponse.json(
@@ -218,7 +282,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const zoneId = sanitizeText(body.zoneId, 64);
+    const zoneId = sanitizeSingleLine(body.zoneId, 64);
     const zone = COVERAGE_ZONES.find((z) => z.id === zoneId);
     if (!zone) {
       return NextResponse.json(
@@ -227,10 +291,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const dateIso = sanitizeText(body.dateIso, 16);
-    if (!DATE_ISO_RE.test(dateIso)) {
+    const dateIso = sanitizeSingleLine(body.dateIso, 16);
+    const { valid: validDate, weekday } = isValidCalendarDate(dateIso);
+    if (!validDate || weekday === 0) {
       return NextResponse.json(
-        { error: 'Fecha inválida.' },
+        { error: 'Fecha laboral inválida.' },
         { status: 400 }
       );
     }
@@ -238,49 +303,93 @@ export async function POST(req: NextRequest) {
     const quantity = Number(body.quantity ?? 1);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
       return NextResponse.json(
-        { error: 'Cantidad inválida.' },
+        { error: 'Cantidad inválida (1–20).' },
         { status: 400 }
       );
     }
 
-    const rawSource = sanitizeText(body.source, 24) as AppointmentSource;
+    const rawSource = sanitizeSingleLine(body.source, 24) as AppointmentSource;
     const source: AppointmentSource = VALID_SOURCES.includes(rawSource)
       ? rawSource
       : 'whatsapp';
 
-    const rawStatus = sanitizeText(body.status, 24) as AppointmentStatus;
+    const rawStatus = sanitizeSingleLine(body.status, 24) as AppointmentStatus;
     const status: AppointmentStatus = VALID_STATUSES.includes(rawStatus)
       ? rawStatus
       : 'confirmada';
 
-    const rawSlotId = sanitizeText(body.timeSlotId, 32);
+    // Verificar que el día no esté bloqueado
+    if (status !== 'cancelada') {
+      const dayBlock = await admin
+        .from('blocked_days')
+        .select('date_iso')
+        .eq('date_iso', dateIso)
+        .maybeSingle();
+
+      if (dayBlock.error) {
+        return NextResponse.json(
+          { error: 'No se pudo verificar la disponibilidad del día.' },
+          { status: 500 }
+        );
+      }
+
+      if (dayBlock.data) {
+        return NextResponse.json(
+          {
+            code: 'DAY_BLOCKED',
+            error: 'Ese día completo está bloqueado. Desbloquéalo antes de agendar.',
+          },
+          { status: 409 }
+        );
+      }
+    }
+
+    const rawSlotId = sanitizeSingleLine(body.timeSlotId, 32);
     let timeSlotId: string | null = null;
     let timeLabel: string | null = null;
     if (rawSlotId) {
       const match = SLOT_ID_RE.exec(rawSlotId);
       const hour = match ? Number(match[2]) : -1;
-      if (!match || match[1] !== dateIso || hour < 9 || hour > 17) {
+      const maxHour = weekday === 6 ? 12 : 17;
+      if (!match || match[1] !== dateIso || hour < 9 || hour > maxHour) {
         return NextResponse.json(
-          { error: 'El horario no corresponde con la fecha.' },
+          { error: 'El horario no corresponde a la jornada laboral de la fecha.' },
           { status: 400 }
         );
       }
       timeSlotId = rawSlotId;
-      timeLabel = sanitizeText(body.timeLabel, 24) || `${match[2]}:00`;
+      timeLabel = formatHour24To12(hour);
 
       if (status !== 'cancelada') {
-        const existingAppt = await admin
-          .from('appointments')
-          .select('id')
-          .eq('time_slot_id', timeSlotId)
-          .neq('status', 'cancelada')
-          .limit(1)
-          .maybeSingle();
+        const [slotBlock, existingAppt] = await Promise.all([
+          admin
+            .from('blocked_slots')
+            .select('slot_id')
+            .eq('slot_id', timeSlotId)
+            .maybeSingle(),
+          admin
+            .from('appointments')
+            .select('id')
+            .eq('time_slot_id', timeSlotId)
+            .neq('status', 'cancelada')
+            .limit(1)
+            .maybeSingle(),
+        ]);
 
-        if (existingAppt.error) {
+        if (slotBlock.error || existingAppt.error) {
           return NextResponse.json(
             { error: 'No se pudo verificar la disponibilidad del horario.' },
             { status: 500 }
+          );
+        }
+
+        if (slotBlock.data) {
+          return NextResponse.json(
+            {
+              code: 'SLOT_BLOCKED',
+              error: 'Ese horario está bloqueado manualmente. Libéralo primero o elige otro.',
+            },
+            { status: 409 }
           );
         }
 
@@ -300,24 +409,25 @@ export async function POST(req: NextRequest) {
       .from('appointments')
       .insert({
         client_name: clientName,
-        client_phone: sanitizeText(body.clientPhone, 30),
+        client_phone: clientPhone,
         service_id: service.id,
         service_name: service.name,
         size_label:
-          sanitizeText(body.sizeLabel, 140) || service.sizeOptions[0].label,
+          sanitizeSingleLine(body.sizeLabel, 140) || service.sizeOptions[0].label,
         quantity,
         zone_id: zone.id,
         zone_name: zone.name,
-        sector_or_address: sanitizeText(body.sectorOrAddress, 160),
+        sector_or_address: sanitizeSingleLine(body.sectorOrAddress, 160),
         estimated_display:
-          sanitizeText(body.estimatedDisplay, 120) || 'Cotización por confirmar',
-        has_pet_addon: Boolean(body.hasPetAddon),
+          sanitizeSingleLine(body.estimatedDisplay, 120) ||
+          'Cotización por confirmar',
+        has_pet_addon: service.supportsPetAddon && Boolean(body.hasPetAddon),
         date_iso: dateIso,
         time_slot_id: timeSlotId,
         time_label: timeLabel,
         status,
         source,
-        notes: sanitizeText(body.notes, 500),
+        notes: sanitizeMultiline(body.notes, 500),
       })
       .select('*')
       .single();
@@ -387,10 +497,10 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  const appointmentId = sanitizeText(body.appointmentId, 64);
-  const status = sanitizeText(body.status, 24) as AppointmentStatus;
+  const appointmentId = sanitizeSingleLine(body.appointmentId, 64);
+  const status = sanitizeSingleLine(body.status, 24) as AppointmentStatus;
 
-  if (!appointmentId || !VALID_STATUSES.includes(status)) {
+  if (!UUID_RE.test(appointmentId) || !VALID_STATUSES.includes(status)) {
     return NextResponse.json(
       { error: 'Parámetros inválidos para actualizar la cita.' },
       { status: 400 }
@@ -399,7 +509,7 @@ export async function PATCH(req: NextRequest) {
 
   const currentApptRes = await admin
     .from('appointments')
-    .select('id, time_slot_id, status')
+    .select('id, date_iso, time_slot_id, status')
     .eq('id', appointmentId)
     .maybeSingle();
 
@@ -417,36 +527,88 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  if (
-    status !== 'cancelada' &&
-    typeof currentApptRes.data.time_slot_id === 'string' &&
-    currentApptRes.data.time_slot_id
-  ) {
-    const conflictRes = await admin
-      .from('appointments')
-      .select('id')
-      .eq('time_slot_id', currentApptRes.data.time_slot_id)
-      .neq('id', appointmentId)
-      .neq('status', 'cancelada')
-      .limit(1)
-      .maybeSingle();
+  const wasCancelled = currentApptRes.data.status === 'cancelada';
+  const currentDateIso =
+    typeof currentApptRes.data.date_iso === 'string'
+      ? currentApptRes.data.date_iso
+      : '';
+  const currentSlotId =
+    typeof currentApptRes.data.time_slot_id === 'string'
+      ? currentApptRes.data.time_slot_id
+      : '';
 
-    if (conflictRes.error) {
-      return NextResponse.json(
-        { error: 'No se pudo validar el horario de la cita.' },
-        { status: 500 }
-      );
+  if (status !== 'cancelada' && wasCancelled) {
+    if (currentDateIso) {
+      const dayBlockRes = await admin
+        .from('blocked_days')
+        .select('date_iso')
+        .eq('date_iso', currentDateIso)
+        .maybeSingle();
+
+      if (dayBlockRes.error) {
+        return NextResponse.json(
+          { error: 'No se pudo validar el estado del día.' },
+          { status: 500 }
+        );
+      }
+
+      if (dayBlockRes.data) {
+        return NextResponse.json(
+          {
+            code: 'DAY_BLOCKED',
+            error:
+              'No se puede reactivar esta cita porque ese día fue bloqueado por completo.',
+          },
+          { status: 409 }
+        );
+      }
     }
 
-    if (conflictRes.data) {
-      return NextResponse.json(
-        {
-          code: 'SLOT_ALREADY_BOOKED',
-          error:
-            'No se puede reactivar esta cita porque otro cliente ya ocupó ese horario.',
-        },
-        { status: 409 }
-      );
+    if (currentSlotId) {
+      const [slotBlockRes, conflictRes] = await Promise.all([
+        admin
+          .from('blocked_slots')
+          .select('slot_id')
+          .eq('slot_id', currentSlotId)
+          .maybeSingle(),
+        admin
+          .from('appointments')
+          .select('id')
+          .eq('time_slot_id', currentSlotId)
+          .neq('id', appointmentId)
+          .neq('status', 'cancelada')
+          .limit(1)
+          .maybeSingle(),
+      ]);
+
+      if (slotBlockRes.error || conflictRes.error) {
+        return NextResponse.json(
+          { error: 'No se pudo validar el horario de la cita.' },
+          { status: 500 }
+        );
+      }
+
+      if (slotBlockRes.data) {
+        return NextResponse.json(
+          {
+            code: 'SLOT_BLOCKED',
+            error:
+              'No se puede reactivar esta cita porque ese horario está bloqueado manualmente.',
+          },
+          { status: 409 }
+        );
+      }
+
+      if (conflictRes.data) {
+        return NextResponse.json(
+          {
+            code: 'SLOT_ALREADY_BOOKED',
+            error:
+              'No se puede reactivar esta cita porque otro cliente ya ocupó ese horario.',
+          },
+          { status: 409 }
+        );
+      }
     }
   }
 
@@ -503,10 +665,10 @@ export async function DELETE(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
-  const type = sanitizeText(searchParams.get('type'), 16);
-  const id = sanitizeText(searchParams.get('id'), 32);
+  const type = sanitizeSingleLine(searchParams.get('type'), 16);
+  const id = sanitizeSingleLine(searchParams.get('id'), 32);
 
-  if (type === 'day' && DATE_ISO_RE.test(id)) {
+  if (type === 'day' && isValidCalendarDate(id).valid) {
     const res = await admin.from('blocked_days').delete().eq('date_iso', id);
     if (res.error) {
       return NextResponse.json(
@@ -517,15 +679,18 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  if (type === 'slot' && SLOT_ID_RE.test(id)) {
-    const res = await admin.from('blocked_slots').delete().eq('slot_id', id);
-    if (res.error) {
-      return NextResponse.json(
-        { error: 'No se pudo desbloquear el horario.' },
-        { status: 500 }
-      );
+  if (type === 'slot') {
+    const match = SLOT_ID_RE.exec(id);
+    if (match && isValidCalendarDate(match[1]).valid) {
+      const res = await admin.from('blocked_slots').delete().eq('slot_id', id);
+      if (res.error) {
+        return NextResponse.json(
+          { error: 'No se pudo desbloquear el horario.' },
+          { status: 500 }
+        );
+      }
+      return NextResponse.json({ ok: true });
     }
-    return NextResponse.json({ ok: true });
   }
 
   return NextResponse.json(

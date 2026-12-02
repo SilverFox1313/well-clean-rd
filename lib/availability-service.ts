@@ -6,6 +6,7 @@ import type {
   AppointmentRecord,
   AppointmentStatus,
   AvailabilitySnapshot,
+  CreateAppointmentInput,
   ScheduleAvailabilityProvider,
 } from '@/types/wellclean';
 
@@ -99,27 +100,63 @@ export class SupabaseWithLocalFallbackProvider
   }
 
   private createLocalAppointment(
-    input: Omit<AppointmentRecord, 'id' | 'createdAt'>
+    input: CreateAppointmentInput
   ): AppointmentRecord {
     const current = readJsonArray<AppointmentRecord>(STORAGE_KEY_APPOINTMENTS);
+    const blockedDays = readJsonArray<string>(STORAGE_KEY_BLOCKED_DAYS).filter(
+      (id): id is string => typeof id === 'string'
+    );
+    const blockedSlots = this.getManualBlockedSlotsSync();
 
-    if (input.timeSlotId && input.status !== 'cancelada') {
-      const alreadyBooked = current.some(
-        (a) => a.timeSlotId === input.timeSlotId && a.status !== 'cancelada'
-      );
-      if (alreadyBooked) {
+    if (input.status !== 'cancelada') {
+      if (blockedDays.includes(input.dateIso)) {
         throw new AvailabilityConflictError(
-          'Este horario acaba de ser ocupado. Por favor selecciona otro bloque disponible.',
+          'Este día no está disponible para reservas. Selecciona otro día.',
           409
         );
+      }
+
+      if (input.timeSlotId) {
+        if (blockedSlots.includes(input.timeSlotId)) {
+          throw new AvailabilityConflictError(
+            'Este horario está bloqueado. Por favor elige otro bloque.',
+            409
+          );
+        }
+
+        const alreadyBooked = current.some(
+          (a) => a.timeSlotId === input.timeSlotId && a.status !== 'cancelada'
+        );
+        if (alreadyBooked) {
+          throw new AvailabilityConflictError(
+            'Este horario acaba de ser ocupado. Por favor selecciona otro bloque disponible.',
+            409
+          );
+        }
       }
     }
 
     const id = `apt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const created: AppointmentRecord = {
-      ...input,
       id,
       createdAt: new Date().toISOString(),
+      clientName: input.clientName,
+      clientPhone: input.clientPhone,
+      serviceId: input.serviceId,
+      serviceName: input.serviceName,
+      sizeLabel: input.sizeLabel,
+      quantity: input.quantity,
+      zoneId: input.zoneId,
+      zoneName: input.zoneName,
+      sectorOrAddress: input.sectorOrAddress,
+      estimatedDisplay: input.estimatedDisplay,
+      hasPetAddon: input.hasPetAddon,
+      dateIso: input.dateIso,
+      timeSlotId: input.timeSlotId,
+      timeLabel: input.timeLabel,
+      status: input.status,
+      source: input.source,
+      notes: input.notes,
     };
 
     writeJsonArray(STORAGE_KEY_APPOINTMENTS, [created, ...current]);
@@ -149,6 +186,45 @@ export class SupabaseWithLocalFallbackProvider
     status: AppointmentStatus
   ): void {
     const current = readJsonArray<AppointmentRecord>(STORAGE_KEY_APPOINTMENTS);
+    const target = current.find((a) => a.id === appointmentId);
+    if (!target) {
+      throw new AvailabilityConflictError('La cita no fue encontrada.', 404);
+    }
+
+    if (status !== 'cancelada' && target.status === 'cancelada') {
+      const blockedDays = readJsonArray<string>(STORAGE_KEY_BLOCKED_DAYS).filter(
+        (id): id is string => typeof id === 'string'
+      );
+      if (blockedDays.includes(target.dateIso)) {
+        throw new AvailabilityConflictError(
+          'No se puede reactivar esta cita porque el día está bloqueado.',
+          409
+        );
+      }
+
+      if (target.timeSlotId) {
+        if (this.getManualBlockedSlotsSync().includes(target.timeSlotId)) {
+          throw new AvailabilityConflictError(
+            'No se puede reactivar esta cita porque el horario está bloqueado.',
+            409
+          );
+        }
+
+        const conflict = current.some(
+          (a) =>
+            a.id !== appointmentId &&
+            a.timeSlotId === target.timeSlotId &&
+            a.status !== 'cancelada'
+        );
+        if (conflict) {
+          throw new AvailabilityConflictError(
+            'No se puede reactivar esta cita porque otro cliente ya ocupó ese horario.',
+            409
+          );
+        }
+      }
+    }
+
     const updated = current.map((a) =>
       a.id === appointmentId ? { ...a, status } : a
     );
@@ -409,10 +485,9 @@ export class SupabaseWithLocalFallbackProvider
   }
 
   async createAppointment(
-    input: Omit<AppointmentRecord, 'id' | 'createdAt'>,
+    input: CreateAppointmentInput,
     useAdminSession = false
   ): Promise<AppointmentRecord> {
-    // Ruta administrativa autenticada mediante cookie HTTP-only
     if (useAdminSession) {
       const res = await fetch('/api/admin/schedule', {
         method: 'POST',
@@ -448,7 +523,6 @@ export class SupabaseWithLocalFallbackProvider
       return data.appointment;
     }
 
-    // Ruta pública: POST /api/appointments en el servidor (con fallback a localStorage si Supabase aún no está configurado)
     const res = await fetch('/api/appointments', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

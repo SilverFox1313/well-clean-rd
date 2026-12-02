@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarDays,
@@ -24,6 +24,7 @@ import {
   formatIsoDateShort,
   generateAdminSlotsForDay,
   generateWeekDays,
+  getSantoDomingoNowParts,
 } from '@/lib/quote-logic';
 import type {
   AppointmentRecord,
@@ -54,13 +55,6 @@ const SOURCE_LABELS: Record<AppointmentRecord['source'], string> = {
   otro: 'Otro canal',
 };
 
-function getTodayIso(now: Date = new Date()): string {
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
-}
-
 export default function AdminDashboard() {
   const [auth, setAuth] = useState<AuthState>({
     loading: true,
@@ -85,6 +79,8 @@ export default function AdminDashboard() {
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   const [storageMode, setStorageMode] = useState<'supabase' | 'local'>('local');
   const [adminActionError, setAdminActionError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const lastFocusSyncRef = useRef<number>(0);
 
   const loadAvailabilityData = useCallback(async () => {
     if (!auth.authenticated) return;
@@ -158,14 +154,28 @@ export default function AdminDashboard() {
     const handleSync = () => {
       void loadAvailabilityData();
     };
+
+    const handleFocusSync = () => {
+      const now = Date.now();
+      if (now - lastFocusSyncRef.current < 4000) return;
+      lastFocusSyncRef.current = now;
+      setNowMs(now);
+      void loadAvailabilityData();
+    };
+
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 60_000);
+
     window.addEventListener(AVAILABILITY_UPDATED_EVENT, handleSync);
     window.addEventListener('storage', handleSync);
-    window.addEventListener('focus', handleSync);
+    window.addEventListener('focus', handleFocusSync);
     return () => {
       active = false;
+      window.clearInterval(timer);
       window.removeEventListener(AVAILABILITY_UPDATED_EVENT, handleSync);
       window.removeEventListener('storage', handleSync);
-      window.removeEventListener('focus', handleSync);
+      window.removeEventListener('focus', handleFocusSync);
     };
   }, [auth.authenticated, loadAvailabilityData]);
 
@@ -235,11 +245,14 @@ export default function AdminDashboard() {
   };
 
   const weekData = useMemo(
-    () => generateWeekDays(new Date(), weekOffset, blockedDays),
-    [weekOffset, blockedDays]
+    () => generateWeekDays(new Date(nowMs), weekOffset, blockedDays),
+    [nowMs, weekOffset, blockedDays]
   );
 
-  const todayIso = useMemo(() => getTodayIso(), []);
+  const todayIso = useMemo(
+    () => getSantoDomingoNowParts(new Date(nowMs)).dateIso,
+    [nowMs]
+  );
 
   const filteredAppointments = useMemo(() => {
     if (appointmentFilter === 'hoy') {

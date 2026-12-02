@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
   Check,
@@ -39,6 +39,9 @@ interface QuoteAndBookingSectionProps {
   onChangeSelection: (updater: (prev: QuoteSelection) => QuoteSelection) => void;
 }
 
+const PHONE_CHARS_RE = /^[+\d\s().-]{7,30}$/;
+const MAX_EDITABLE_CUSTOM_RATE = 10_000_000;
+
 export default function QuoteAndBookingSection({
   selection,
   onChangeSelection,
@@ -63,6 +66,9 @@ export default function QuoteAndBookingSection({
     id: string;
     label: string;
   } | null>(null);
+
+  const copyTimerRef = useRef<number | null>(null);
+  const lastFocusSyncRef = useRef<number>(0);
 
   const selectionFingerprint = `${selection.serviceId}|${selection.sizeOptionId}|${selection.quantity}|${selection.carpetMode ?? ''}|${selection.hasPetStainsOrOdor}|${selection.zoneId}|${selection.specificSectorOrAddress}|${selection.editableCustomRate ?? ''}|${selection.clientNotes}|${selection.clientName ?? ''}|${selection.clientPhone ?? ''}`;
 
@@ -104,9 +110,16 @@ export default function QuoteAndBookingSection({
       void syncAvailability();
     };
 
+    const handleFocusRefresh = () => {
+      const now = Date.now();
+      if (now - lastFocusSyncRef.current < 4000) return;
+      lastFocusSyncRef.current = now;
+      void syncAvailability();
+    };
+
     window.addEventListener(AVAILABILITY_UPDATED_EVENT, handleExternalUpdate);
     window.addEventListener('storage', handleExternalUpdate);
-    window.addEventListener('focus', handleExternalUpdate);
+    window.addEventListener('focus', handleFocusRefresh);
     const timer = window.setInterval(() => {
       setNowMs(Date.now());
     }, 60_000);
@@ -118,8 +131,11 @@ export default function QuoteAndBookingSection({
         handleExternalUpdate
       );
       window.removeEventListener('storage', handleExternalUpdate);
-      window.removeEventListener('focus', handleExternalUpdate);
+      window.removeEventListener('focus', handleFocusRefresh);
       window.clearInterval(timer);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
     };
   }, []);
 
@@ -251,12 +267,30 @@ export default function QuoteAndBookingSection({
       return;
     }
 
+    const trimmedPhone = (selection.clientPhone ?? '').trim();
+    if (trimmedPhone) {
+      const digits = trimmedPhone.replace(/\D/g, '');
+      if (
+        !PHONE_CHARS_RE.test(trimmedPhone) ||
+        digits.length < 7 ||
+        digits.length > 15
+      ) {
+        setBookingErrorState({
+          fingerprint: selectionFingerprint,
+          message:
+            'El número de WhatsApp o teléfono ingresado no parece válido (usa solo números, espacios o guiones, mín. 7 dígitos).',
+        });
+        return;
+      }
+    }
+
     setBookingErrorState(null);
     setBookingConfirmation(null);
     setBookingSubmitting(true);
 
     const submitFingerprint = selectionFingerprint;
     const reservedWhatsappUrl = whatsappUrl;
+    const reservedSlotId = booking.timeSlotId;
     const reservedTimeLabel = booking.timeLabel;
     const safeQuantity = Math.max(
       1,
@@ -274,11 +308,18 @@ export default function QuoteAndBookingSection({
     try {
       await localAvailabilityService.createAppointment({
         clientName: selection.clientName?.trim() || 'Cliente Web',
-        clientPhone: selection.clientPhone?.trim() || '',
+        clientPhone: trimmedPhone,
         serviceId: calculation.service.id,
         serviceName: calculation.service.name,
+        sizeOptionId: calculation.sizeOption.id,
         sizeLabel: registeredSizeLabel,
         quantity: safeQuantity,
+        carpetMode: calculation.service.supportsCarpetMode
+          ? effectiveCarpetMode
+          : undefined,
+        editableCustomRate: calculation.usingEditableDraftRate
+          ? selection.editableCustomRate
+          : null,
         zoneId: calculation.zone.id,
         zoneName: calculation.zone.name,
         sectorOrAddress: selection.specificSectorOrAddress.trim(),
@@ -287,12 +328,18 @@ export default function QuoteAndBookingSection({
           calculation.service.supportsPetAddon &&
           Boolean(selection.hasPetStainsOrOdor),
         dateIso: activeDay.dateIso,
-        timeSlotId: booking.timeSlotId,
+        timeSlotId: reservedSlotId,
         timeLabel: reservedTimeLabel,
         status: 'pendiente',
         source: 'web',
         notes: selection.clientNotes.trim(),
       });
+
+      if (reservedSlotId) {
+        setBlockedSlotIds((prev) =>
+          Array.from(new Set([...prev, reservedSlotId]))
+        );
+      }
 
       setSelectedSlot(null);
       setBookingConfirmation({
@@ -339,7 +386,13 @@ export default function QuoteAndBookingSection({
     try {
       await navigator.clipboard.writeText(whatsappMessage);
       setCopiedMessage(true);
-      setTimeout(() => setCopiedMessage(false), 2200);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedMessage(false);
+        copyTimerRef.current = null;
+      }, 2200);
     } catch {
       // Fallback silencioso si el navegador restringe clipboard
     }
@@ -566,6 +619,7 @@ export default function QuoteAndBookingSection({
                         id="editable-rate"
                         type="number"
                         min={0}
+                        max={MAX_EDITABLE_CUSTOM_RATE}
                         step={100}
                         placeholder="Monto por confirmar"
                         value={
@@ -583,7 +637,13 @@ export default function QuoteAndBookingSection({
                             return;
                           }
                           const parsed = Number(val);
-                          if (!Number.isFinite(parsed) || parsed < 0) return;
+                          if (
+                            !Number.isFinite(parsed) ||
+                            parsed < 0 ||
+                            parsed > MAX_EDITABLE_CUSTOM_RATE
+                          ) {
+                            return;
+                          }
                           onChangeSelection((prev) => ({
                             ...prev,
                             editableCustomRate: parsed,
@@ -671,6 +731,7 @@ export default function QuoteAndBookingSection({
                       <input
                         id="quote-client-name"
                         type="text"
+                        maxLength={100}
                         placeholder="Ej: Laura M."
                         value={selection.clientName ?? ''}
                         onChange={(e) =>
@@ -696,6 +757,7 @@ export default function QuoteAndBookingSection({
                       <input
                         id="quote-client-phone"
                         type="tel"
+                        maxLength={30}
                         placeholder="809-555-1234"
                         value={selection.clientPhone ?? ''}
                         onChange={(e) =>
@@ -723,6 +785,7 @@ export default function QuoteAndBookingSection({
                       <input
                         id="quote-sector"
                         type="text"
+                        maxLength={160}
                         placeholder="Ej: Piantini, Alma Rosa..."
                         value={selection.specificSectorOrAddress}
                         onChange={(e) =>
@@ -748,6 +811,7 @@ export default function QuoteAndBookingSection({
                       <textarea
                         id="quote-notes"
                         rows={2}
+                        maxLength={500}
                         placeholder="Ej: Tela lino, manchas puntuales, piso 4..."
                         value={selection.clientNotes}
                         onChange={(e) =>

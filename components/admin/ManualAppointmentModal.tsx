@@ -24,13 +24,14 @@ interface ManualAppointmentModalProps {
   ) => Promise<void>;
 }
 
-export default function ManualAppointmentModal({
-  isOpen,
+const PHONE_CHARS_RE = /^[+\d\s().-]{7,30}$/;
+
+function ManualAppointmentModalForm({
   onClose,
   blockedDays,
   blockedSlots,
   onCreate,
-}: ManualAppointmentModalProps) {
+}: Omit<ManualAppointmentModalProps, 'isOpen'>) {
   const availableDays = useMemo(() => {
     const now = new Date();
     const collected = [];
@@ -41,8 +42,7 @@ export default function ManualAppointmentModal({
     return collected;
   }, [blockedDays]);
 
-  const firstOpenDay =
-    availableDays.find((d) => !d.isClosedDay) ?? availableDays[0];
+  const firstOpenDay = availableDays.find((d) => !d.isClosedDay);
 
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
@@ -71,15 +71,17 @@ export default function ManualAppointmentModal({
   const selectedZone =
     COVERAGE_ZONES.find((z) => z.id === zoneId) ?? COVERAGE_ZONES[0];
 
-  const activeDayObj =
-    availableDays.find((d) => d.dateIso === dateIso) ?? firstOpenDay;
+  const activeDayObj = useMemo(() => {
+    const matched = availableDays.find(
+      (d) => d.dateIso === dateIso && !d.isClosedDay
+    );
+    return matched ?? firstOpenDay ?? availableDays[0];
+  }, [availableDays, dateIso, firstOpenDay]);
 
   const daySlots = useMemo(() => {
     if (!activeDayObj) return [];
     return generateAdminSlotsForDay(activeDayObj, blockedSlots);
   }, [activeDayObj, blockedSlots]);
-
-  if (!isOpen) return null;
 
   const handleServiceChange = (nextId: string) => {
     const svc = SERVICES_CATALOG.find((s) => s.id === nextId) ?? SERVICES_CATALOG[0];
@@ -96,12 +98,31 @@ export default function ManualAppointmentModal({
       setErrorMsg('Ingresa el nombre del cliente.');
       return;
     }
-    if (!activeDayObj) {
-      setErrorMsg('Selecciona una fecha válida.');
+
+    const trimmedPhone = clientPhone.trim();
+    if (trimmedPhone) {
+      const digits = trimmedPhone.replace(/\D/g, '');
+      if (
+        !PHONE_CHARS_RE.test(trimmedPhone) ||
+        digits.length < 7 ||
+        digits.length > 15
+      ) {
+        setErrorMsg('El teléfono ingresado no tiene un formato válido.');
+        return;
+      }
+    }
+
+    if (!activeDayObj || activeDayObj.isClosedDay) {
+      setErrorMsg(
+        'No hay un día laboral disponible seleccionado. Desbloquea un día primero.'
+      );
       return;
     }
 
-    const chosenSlot = daySlots.find((s) => s.id === selectedSlotId) ?? null;
+    const chosenSlot =
+      daySlots.find((s) => s.id === selectedSlotId && s.isAvailable) ?? null;
+
+    const safeQty = Math.min(20, Math.max(1, Math.floor(Number(quantity) || 1)));
 
     let estimatedDisplay = 'Cotización por confirmar';
     if (customEstimate.trim()) {
@@ -111,7 +132,7 @@ export default function ManualAppointmentModal({
           ? formatCurrencyRD(numeric)
           : customEstimate.trim();
     } else if (selectedSize.confirmedPrice !== null) {
-      estimatedDisplay = formatCurrencyRD(selectedSize.confirmedPrice * quantity);
+      estimatedDisplay = formatCurrencyRD(selectedSize.confirmedPrice * safeQty);
     }
 
     setErrorMsg(null);
@@ -119,11 +140,11 @@ export default function ManualAppointmentModal({
     try {
       await onCreate({
         clientName: clientName.trim(),
-        clientPhone: clientPhone.trim(),
+        clientPhone: trimmedPhone,
         serviceId: selectedService.id,
         serviceName: selectedService.name,
         sizeLabel: selectedSize.label,
-        quantity,
+        quantity: safeQty,
         zoneId: selectedZone.id,
         zoneName: selectedZone.name,
         sectorOrAddress: sectorOrAddress.trim(),
@@ -136,12 +157,6 @@ export default function ManualAppointmentModal({
         source,
         notes: notes.trim(),
       });
-      setClientName('');
-      setClientPhone('');
-      setSectorOrAddress('');
-      setCustomEstimate('');
-      setSelectedSlotId('');
-      setNotes('');
       onClose();
     } catch (err) {
       setErrorMsg(
@@ -204,6 +219,7 @@ export default function ManualAppointmentModal({
                 id="manual-client-name"
                 type="text"
                 required
+                maxLength={100}
                 placeholder="Ej: Carlos Pérez"
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
@@ -221,6 +237,7 @@ export default function ManualAppointmentModal({
               <input
                 id="manual-client-phone"
                 type="tel"
+                maxLength={30}
                 placeholder="Ej: 829-555-0101"
                 value={clientPhone}
                 onChange={(e) => setClientPhone(e.target.value)}
@@ -280,7 +297,11 @@ export default function ManualAppointmentModal({
                 min={1}
                 max={20}
                 value={quantity}
-                onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
+                onChange={(e) =>
+                  setQuantity(
+                    Math.min(20, Math.max(1, Math.floor(Number(e.target.value) || 1)))
+                  )
+                }
                 className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:focus:border-cyan-400"
               />
             </div>
@@ -362,6 +383,7 @@ export default function ManualAppointmentModal({
               <input
                 id="manual-sector"
                 type="text"
+                maxLength={160}
                 placeholder="Ej: Naco, Calle Fantino Falco..."
                 value={sectorOrAddress}
                 onChange={(e) => setSectorOrAddress(e.target.value)}
@@ -433,6 +455,7 @@ export default function ManualAppointmentModal({
               <input
                 id="manual-estimate"
                 type="text"
+                maxLength={120}
                 placeholder={
                   selectedSize.confirmedPrice
                     ? `Por defecto ${formatCurrencyRD(selectedSize.confirmedPrice)}`
@@ -465,6 +488,7 @@ export default function ManualAppointmentModal({
             <textarea
               id="manual-notes"
               rows={2}
+              maxLength={500}
               placeholder="Detalles de acceso, confirmación de agua/electricidad..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -482,7 +506,7 @@ export default function ManualAppointmentModal({
             </button>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !activeDayObj || activeDayObj.isClosedDay}
               className="min-h-[44px] rounded-xl bg-cyan-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 disabled:opacity-60"
             >
               {submitting ? 'Guardando...' : 'Guardar cita y bloquear horario'}
@@ -491,5 +515,24 @@ export default function ManualAppointmentModal({
         </form>
       </div>
     </div>
+  );
+}
+
+export default function ManualAppointmentModal({
+  isOpen,
+  onClose,
+  blockedDays,
+  blockedSlots,
+  onCreate,
+}: ManualAppointmentModalProps) {
+  if (!isOpen) return null;
+
+  return (
+    <ManualAppointmentModalForm
+      onClose={onClose}
+      blockedDays={blockedDays}
+      blockedSlots={blockedSlots}
+      onCreate={onCreate}
+    />
   );
 }

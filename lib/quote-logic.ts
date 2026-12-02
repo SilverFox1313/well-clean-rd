@@ -11,12 +11,47 @@ import type {
   TimeSlotOption,
 } from '@/types/wellclean';
 
+const SANTO_DOMINGO_OFFSET_MS = -4 * 60 * 60 * 1000;
+const MAX_EDITABLE_CUSTOM_RATE = 10_000_000;
+
 const CURRENCY_FORMATTER = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
 });
 
 export function formatCurrencyRD(amount: number): string {
   return `RD$${CURRENCY_FORMATTER.format(amount)}`;
+}
+
+/**
+ * Devuelve la fecha y día calendario exactos en Santo Domingo (UTC-4 fijo todo el año),
+ * independientemente de la zona horaria del navegador o del servidor.
+ */
+export function getSantoDomingoNowParts(now: Date = new Date()): {
+  year: number;
+  month: number;
+  day: number;
+  dateIso: string;
+  weekday: number;
+} {
+  const shifted = new Date(now.getTime() + SANTO_DOMINGO_OFFSET_MS);
+  const year = shifted.getUTCFullYear();
+  const month = shifted.getUTCMonth() + 1;
+  const day = shifted.getUTCDate();
+  const weekday = shifted.getUTCDay();
+  const dateIso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return { year, month, day, dateIso, weekday };
+}
+
+function sanitizeSingleLine(value?: string): string {
+  if (!value) return '';
+  return value.replace(/[\u0000-\u001F\u007F]+/g, ' ').trim();
+}
+
+function sanitizeMultiline(value?: string): string {
+  if (!value) return '';
+  return value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]+/g, ' ')
+    .trim();
 }
 
 export function calculateQuote(selection: QuoteSelection): QuoteCalculation {
@@ -40,7 +75,8 @@ export function calculateQuote(selection: QuoteSelection): QuoteCalculation {
   } else if (
     selection.editableCustomRate !== null &&
     Number.isFinite(selection.editableCustomRate) &&
-    selection.editableCustomRate > 0
+    selection.editableCustomRate > 0 &&
+    selection.editableCustomRate <= MAX_EDITABLE_CUSTOM_RATE
   ) {
     confirmedBaseTotal = selection.editableCustomRate * qty;
     usingEditableDraftRate = true;
@@ -102,7 +138,7 @@ export function calculateQuote(selection: QuoteSelection): QuoteCalculation {
 }
 
 /**
- * Genera los próximos días calendarios a partir de `now` (por defecto 14 días).
+ * Genera los próximos días calendarios en hora de Santo Domingo (UTC-4).
  * Respeta: Lunes-Viernes (9 AM - 6 PM), Sábados (9 AM - 1 PM), Domingos bloqueados.
  */
 export function generateUpcomingDays(
@@ -111,7 +147,8 @@ export function generateUpcomingDays(
   customHolidayIsos: string[] = []
 ): DayOption[] {
   const days: DayOption[] = [];
-  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const sd = getSantoDomingoNowParts(now);
+  const baseUtc = new Date(Date.UTC(sd.year, sd.month - 1, sd.day));
 
   const dayNamesShort = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   const monthNamesShort = [
@@ -130,13 +167,15 @@ export function generateUpcomingDays(
   ];
 
   for (let i = 0; i < daysCount; i++) {
-    const d = new Date(base);
-    d.setDate(base.getDate() + i);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
+    const d = new Date(baseUtc.getTime());
+    d.setUTCDate(baseUtc.getUTCDate() + i);
+    const yyyy = d.getUTCFullYear();
+    const monthIndex = d.getUTCMonth();
+    const dayNum = d.getUTCDate();
+    const mm = String(monthIndex + 1).padStart(2, '0');
+    const dd = String(dayNum).padStart(2, '0');
     const dateIso = `${yyyy}-${mm}-${dd}`;
-    const weekday = d.getDay(); // 0 = Sunday, 6 = Saturday
+    const weekday = d.getUTCDay(); // 0 = Sunday, 6 = Saturday
     const isSunday = weekday === 0;
     const isSaturday = weekday === 6;
     const isHoliday = customHolidayIsos.includes(dateIso);
@@ -155,13 +194,13 @@ export function generateUpcomingDays(
       scheduleWindowLabel = '9:00 AM – 1:00 PM';
     }
 
-    const fullDateLabel = `${dayNamesShort[weekday]} ${d.getDate()} de ${monthNamesShort[d.getMonth()]} ${yyyy}`;
+    const fullDateLabel = `${dayNamesShort[weekday]} ${dayNum} de ${monthNamesShort[monthIndex]} ${yyyy}`;
 
     days.push({
       dateIso,
       dayNameShort: dayNamesShort[weekday],
-      dayNumber: String(d.getDate()),
-      monthShort: monthNamesShort[d.getMonth()],
+      dayNumber: String(dayNum),
+      monthShort: monthNamesShort[monthIndex],
       fullDateLabel,
       isSunday,
       isSaturday,
@@ -175,7 +214,7 @@ export function generateUpcomingDays(
   return days;
 }
 
-function formatHour24To12(hour24: number, minute = 0): string {
+export function formatHour24To12(hour24: number, minute = 0): string {
   const period = hour24 >= 12 ? 'PM' : 'AM';
   const h12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
   const minStr = String(minute).padStart(2, '0');
@@ -199,7 +238,6 @@ export function generateSlotsForDay(
   }
 
   const startHour = 9;
-  // Último inicio para garantizar al menos 45 min antes del cierre (6 PM L-V, 1 PM Sáb)
   const lastStartHour = day.isSaturday ? 12 : 17;
 
   const minAdvanceMs =
@@ -240,7 +278,7 @@ export function generateSlotsForDay(
 }
 
 /**
- * Genera los días de Lunes a Sábado para la semana `weekOffset` (0 = actual, 1..4 = próximas 4).
+ * Genera los días de Lunes a Sábado en hora de Santo Domingo (UTC-4) para la semana `weekOffset`.
  */
 export function generateWeekDays(
   now: Date = new Date(),
@@ -263,32 +301,33 @@ export function generateWeekDays(
     'dic',
   ];
 
-  // Encontrar el lunes de la semana actual
-  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const currentDay = base.getDay(); // 0=Dom, 1=Lun ... 6=Sab
+  const sd = getSantoDomingoNowParts(now);
+  const baseUtc = new Date(Date.UTC(sd.year, sd.month - 1, sd.day));
+  const currentDay = baseUtc.getUTCDay(); // 0=Dom, 1=Lun ... 6=Sab
   const diffToMonday = currentDay === 0 ? -6 : 1 - currentDay;
-  const monday = new Date(base);
-  monday.setDate(base.getDate() + diffToMonday + weekOffset * 7);
+  const monday = new Date(baseUtc.getTime());
+  monday.setUTCDate(baseUtc.getUTCDate() + diffToMonday + weekOffset * 7);
 
   const days: DayOption[] = [];
   for (let i = 0; i < 6; i++) {
-    // Solo Lunes (0) a Sábado (5)
-    const d = new Date(monday);
-    d.setDate(monday.getDate() + i);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
+    const d = new Date(monday.getTime());
+    d.setUTCDate(monday.getUTCDate() + i);
+    const yyyy = d.getUTCFullYear();
+    const monthIndex = d.getUTCMonth();
+    const dayNum = d.getUTCDate();
+    const mm = String(monthIndex + 1).padStart(2, '0');
+    const dd = String(dayNum).padStart(2, '0');
     const dateIso = `${yyyy}-${mm}-${dd}`;
-    const weekday = d.getDay();
+    const weekday = d.getUTCDay();
     const isSaturday = weekday === 6;
     const isHoliday = blockedDays.includes(dateIso);
 
     days.push({
       dateIso,
       dayNameShort: dayNamesShort[weekday],
-      dayNumber: String(d.getDate()),
-      monthShort: monthNamesShort[d.getMonth()],
-      fullDateLabel: `${dayNamesShort[weekday]} ${d.getDate()} de ${monthNamesShort[d.getMonth()]} ${yyyy}`,
+      dayNumber: String(dayNum),
+      monthShort: monthNamesShort[monthIndex],
+      fullDateLabel: `${dayNamesShort[weekday]} ${dayNum} de ${monthNamesShort[monthIndex]} ${yyyy}`,
       isSunday: false,
       isSaturday,
       isHoliday,
@@ -347,9 +386,9 @@ export function generateAdminSlotsForDay(
 
 export function formatIsoDateShort(dateIso: string): string {
   const parts = dateIso.split('-').map(Number);
-  if (parts.length !== 3) return dateIso;
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return dateIso;
   const [y, m, d] = parts;
-  const dateObj = new Date(y, m - 1, d);
+  const dateObj = new Date(Date.UTC(y, m - 1, d));
   const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   const months = [
     'ene',
@@ -365,7 +404,7 @@ export function formatIsoDateShort(dateIso: string): string {
     'nov',
     'dic',
   ];
-  return `${dayNames[dateObj.getDay()]} ${d} ${months[m - 1]} ${y}`;
+  return `${dayNames[dateObj.getUTCDay()]} ${d} ${months[m - 1]} ${y}`;
 }
 
 export function buildWhatsAppMessage(params: {
@@ -382,11 +421,16 @@ export function buildWhatsAppMessage(params: {
     '',
   ];
 
-  if (selection.clientName?.trim()) {
-    lines.push(`• Cliente: ${selection.clientName.trim()}`);
+  const safeClientName = sanitizeSingleLine(selection.clientName);
+  const safeClientPhone = sanitizeSingleLine(selection.clientPhone);
+  const safeSector = sanitizeSingleLine(selection.specificSectorOrAddress);
+  const safeNotes = sanitizeMultiline(selection.clientNotes);
+
+  if (safeClientName) {
+    lines.push(`• Cliente: ${safeClientName}`);
   }
-  if (selection.clientPhone?.trim()) {
-    lines.push(`• Teléfono: ${selection.clientPhone.trim()}`);
+  if (safeClientPhone) {
+    lines.push(`• Teléfono: ${safeClientPhone}`);
   }
 
   const qty = Math.max(1, Math.min(20, Math.floor(Number(selection.quantity) || 1)));
@@ -420,8 +464,8 @@ export function buildWhatsAppMessage(params: {
     zone.id === 'zona-metropolitana' ? 'Zona Metropolitana' : zone.name;
   lines.push(`• Zona: ${cleanZoneName} (${calculation.transferDisplay})`);
 
-  if (selection.specificSectorOrAddress.trim()) {
-    lines.push(`• Sector / Dirección ref.: ${selection.specificSectorOrAddress.trim()}`);
+  if (safeSector) {
+    lines.push(`• Sector / Dirección ref.: ${safeSector}`);
   }
 
   lines.push(`• Estimado referencial: ${calculation.estimatedDisplay}`);
@@ -432,8 +476,8 @@ export function buildWhatsAppMessage(params: {
     lines.push(`• Fecha y horario preferido: Por coordinar (sujeto a disponibilidad)`);
   }
 
-  if (selection.clientNotes.trim()) {
-    lines.push(`• Notas adicionales: ${selection.clientNotes.trim()}`);
+  if (safeNotes) {
+    lines.push(`• Notas adicionales: ${safeNotes}`);
   }
 
   lines.push('');
@@ -468,4 +512,3 @@ export function buildClientWhatsAppUrl(
 
   return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
 }
-

@@ -138,6 +138,13 @@ export interface AvailabilitySnapshot {
   storageMode?: 'supabase' | 'local';
 }
 
+export interface CreateAppointmentInput
+  extends Omit<AppointmentRecord, 'id' | 'createdAt'> {
+  sizeOptionId?: string;
+  carpetMode?: CarpetWashMode;
+  editableCustomRate?: number | null;
+}
+
 /**
  * Contrato unificado para Fase 1/2 (localStorage) y Fase 3 (Supabase).
  * Permite gestionar bloqueos de días/horarios y citas desde `/admin` y la vista pública.
@@ -158,7 +165,7 @@ export interface ScheduleAvailabilityProvider {
   ): Promise<void>;
   getAppointments(useAdminSession?: boolean): Promise<AppointmentRecord[]>;
   createAppointment(
-    input: Omit<AppointmentRecord, 'id' | 'createdAt'>,
+    input: CreateAppointmentInput,
     useAdminSession?: boolean
   ): Promise<AppointmentRecord>;
   updateAppointmentStatus(

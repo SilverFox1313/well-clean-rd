@@ -4,15 +4,43 @@ import {
   COVERAGE_ZONES,
   SERVICES_CATALOG,
 } from '@/data/wellclean-config';
+import { checkRateLimit, getClientIp } from '@/lib/admin-auth-server';
+import {
+  calculateQuote,
+  formatHour24To12,
+  getSantoDomingoNowParts,
+} from '@/lib/quote-logic';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
-import type { AppointmentRecord } from '@/types/wellclean';
+import type { AppointmentRecord, CarpetWashMode } from '@/types/wellclean';
 
 const DATE_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SLOT_ID_RE = /^(\d{4}-\d{2}-\d{2})_(\d{2}):00$/;
+const PHONE_CHARS_RE = /^[+\d\s().-]{7,30}$/;
+const MAX_BOOKING_ADVANCE_DAYS = 60;
+const PUBLIC_BOOKING_MAX_REQUESTS = 15;
+const PUBLIC_BOOKING_WINDOW_MS = 10 * 60 * 1000; // 10 minutos
 
-function sanitizeText(value: unknown, maxLen: number): string {
+function sanitizeSingleLine(value: unknown, maxLen: number): string {
   if (typeof value !== 'string') return '';
-  return value.trim().slice(0, maxLen);
+  return value
+    .replace(/[\u0000-\u001F\u007F]+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function sanitizeMultiline(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function isValidOptionalPhone(phone: string): boolean {
+  if (!phone) return true;
+  if (!PHONE_CHARS_RE.test(phone)) return false;
+  const digits = phone.replace(/\D/g, '');
+  return digits.length >= 7 && digits.length <= 15;
 }
 
 function isValidCalendarDate(dateIso: string): {
@@ -29,10 +57,14 @@ function isValidCalendarDate(dateIso: string): {
   return { valid, weekday: dt.getUTCDay() };
 }
 
-function formatHour24To12(hour24: number): string {
-  const period = hour24 >= 12 ? 'PM' : 'AM';
-  const h12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return `${h12}:00 ${period}`;
+function addDaysIso(dateIso: string, deltaDays: number): string {
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  const yyyy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 function mapRowToAppointment(row: Record<string, unknown>): AppointmentRecord {
@@ -66,7 +98,7 @@ export async function GET(req: NextRequest) {
   let dateFilter: string | null = null;
 
   if (rawDate !== null && rawDate !== '') {
-    const sanitizedDate = sanitizeText(rawDate, 16);
+    const sanitizedDate = sanitizeSingleLine(rawDate, 16);
     const { valid } = isValidCalendarDate(sanitizedDate);
     if (!valid) {
       return NextResponse.json(
@@ -164,6 +196,27 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const ip = getClientIp(req);
+  const rate = checkRateLimit(
+    `public_booking:${ip}`,
+    PUBLIC_BOOKING_MAX_REQUESTS,
+    PUBLIC_BOOKING_WINDOW_MS
+  );
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        error:
+          'Has enviado demasiadas solicitudes en poco tiempo. Espera unos minutos o escríbenos directo por WhatsApp.',
+      },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(rate.retryAfterSeconds),
+        },
+      }
+    );
+  }
+
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
@@ -174,7 +227,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const serviceId = sanitizeText(body.serviceId, 64);
+  const serviceId = sanitizeSingleLine(body.serviceId, 64);
   const service = SERVICES_CATALOG.find((s) => s.id === serviceId);
   if (!service) {
     return NextResponse.json(
@@ -183,7 +236,28 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const zoneId = sanitizeText(body.zoneId, 64);
+  const requestedSizeId = sanitizeSingleLine(body.sizeOptionId, 64);
+  const requestedSizeLabel = sanitizeSingleLine(body.sizeLabel, 140);
+  const sizeOption =
+    (requestedSizeId
+      ? service.sizeOptions.find((opt) => opt.id === requestedSizeId)
+      : undefined) ??
+    service.sizeOptions.find((opt) =>
+      requestedSizeLabel.startsWith(opt.label)
+    ) ??
+    service.sizeOptions[0];
+
+  if (
+    requestedSizeId &&
+    !service.sizeOptions.some((opt) => opt.id === requestedSizeId)
+  ) {
+    return NextResponse.json(
+      { error: 'La modalidad o tamaño seleccionado no corresponde al servicio.' },
+      { status: 400 }
+    );
+  }
+
+  const zoneId = sanitizeSingleLine(body.zoneId, 64);
   const zone = COVERAGE_ZONES.find((z) => z.id === zoneId);
   if (!zone) {
     return NextResponse.json(
@@ -200,7 +274,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const dateIso = sanitizeText(body.dateIso, 16);
+  const dateIso = sanitizeSingleLine(body.dateIso, 16);
   const { valid: validDate, weekday } = isValidCalendarDate(dateIso);
   if (!validDate) {
     return NextResponse.json(
@@ -215,11 +289,66 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const sdToday = getSantoDomingoNowParts();
+  const maxAllowedDateIso = addDaysIso(
+    sdToday.dateIso,
+    MAX_BOOKING_ADVANCE_DAYS
+  );
+  if (dateIso < sdToday.dateIso || dateIso > maxAllowedDateIso) {
+    return NextResponse.json(
+      {
+        error:
+          'La fecha debe estar dentro de los próximos 60 días calendario disponibles.',
+      },
+      { status: 400 }
+    );
+  }
+
+  const clientName = sanitizeSingleLine(body.clientName, 100) || 'Cliente Web';
+  const clientPhone = sanitizeSingleLine(body.clientPhone, 30);
+  if (!isValidOptionalPhone(clientPhone)) {
+    return NextResponse.json(
+      {
+        error:
+          'El número de teléfono o WhatsApp ingresado no tiene un formato válido.',
+      },
+      { status: 400 }
+    );
+  }
+
+  const sectorOrAddress = sanitizeSingleLine(body.sectorOrAddress, 160);
+  const notes = sanitizeMultiline(body.notes, 500);
+  const hasPetAddon = service.supportsPetAddon && Boolean(body.hasPetAddon);
+
+  const rawCarpetMode = sanitizeSingleLine(body.carpetMode, 32);
+  const carpetMode: CarpetWashMode | undefined = service.supportsCarpetMode
+    ? rawCarpetMode === 'mantenimiento_en_sitio' ||
+      requestedSizeLabel.includes('Mantenimiento en sitio')
+      ? 'mantenimiento_en_sitio'
+      : 'profundo_retiro'
+    : undefined;
+
+  const rawCustomRate =
+    body.editableCustomRate !== null && body.editableCustomRate !== undefined
+      ? Number(body.editableCustomRate)
+      : null;
+  const editableCustomRate =
+    rawCustomRate !== null &&
+    Number.isFinite(rawCustomRate) &&
+    rawCustomRate > 0 &&
+    rawCustomRate <= 10_000_000
+      ? rawCustomRate
+      : null;
+
   let timeSlotId: string | null = null;
   let timeLabel: string | null = null;
 
-  if (body.timeSlotId !== null && body.timeSlotId !== undefined && body.timeSlotId !== '') {
-    const rawSlotId = sanitizeText(body.timeSlotId, 32);
+  if (
+    body.timeSlotId !== null &&
+    body.timeSlotId !== undefined &&
+    body.timeSlotId !== ''
+  ) {
+    const rawSlotId = sanitizeSingleLine(body.timeSlotId, 32);
     const match = SLOT_ID_RE.exec(rawSlotId);
     if (!match || match[1] !== dateIso) {
       return NextResponse.json(
@@ -323,15 +452,28 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const clientName = sanitizeText(body.clientName, 100) || 'Cliente Web';
-  const clientPhone = sanitizeText(body.clientPhone, 30);
-  const sizeLabel =
-    sanitizeText(body.sizeLabel, 140) || service.sizeOptions[0].label;
-  const sectorOrAddress = sanitizeText(body.sectorOrAddress, 160);
-  const estimatedDisplay =
-    sanitizeText(body.estimatedDisplay, 120) || 'Cotización por confirmar';
-  const notes = sanitizeText(body.notes, 500);
-  const hasPetAddon = Boolean(body.hasPetAddon);
+  // Recálculo autoritativo en servidor para evitar manipulación de precios confirmados
+  const authoritativeCalc = calculateQuote({
+    serviceId: service.id,
+    sizeOptionId: sizeOption.id,
+    quantity: rawQty,
+    carpetMode,
+    hasPetStainsOrOdor: hasPetAddon,
+    zoneId: zone.id,
+    specificSectorOrAddress: sectorOrAddress,
+    editableCustomRate,
+    clientNotes: notes,
+    clientName,
+    clientPhone,
+  });
+
+  const registeredSizeLabel = service.supportsCarpetMode
+    ? `${sizeOption.label} (${
+        carpetMode === 'profundo_retiro'
+          ? 'Profundo con retiro'
+          : 'Mantenimiento en sitio'
+      })`
+    : sizeOption.label;
 
   const insertRes = await admin
     .from('appointments')
@@ -340,12 +482,12 @@ export async function POST(req: NextRequest) {
       client_phone: clientPhone,
       service_id: service.id,
       service_name: service.name,
-      size_label: sizeLabel,
+      size_label: registeredSizeLabel,
       quantity: rawQty,
       zone_id: zone.id,
       zone_name: zone.name,
       sector_or_address: sectorOrAddress,
-      estimated_display: estimatedDisplay,
+      estimated_display: authoritativeCalc.estimatedDisplay,
       has_pet_addon: hasPetAddon,
       date_iso: dateIso,
       time_slot_id: timeSlotId,
