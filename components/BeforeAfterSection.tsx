@@ -455,7 +455,7 @@ export default function BeforeAfterSection({
                           className="h-4 w-4 shrink-0 text-[#25D366]"
                           aria-hidden="true"
                         />
-                        <span>WhatsApp ({BUSINESS_INFO.whatsappDisplay})</span>
+                        <span>Consultar WhatsApp</span>
                       </a>
                     </div>
                   </div>

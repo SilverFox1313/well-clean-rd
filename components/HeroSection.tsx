@@ -1,24 +1,17 @@
 'use client';
 
 import Image from 'next/image';
-import { ArrowRight, CalendarDays, Clock, Timer } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarDays,
+  Clock,
+  MessageCircle,
+  Timer,
+} from 'lucide-react';
 import { motion } from 'motion/react';
 import { BUSINESS_INFO } from '@/data/wellclean-config';
 import { buildWhatsAppUrl } from '@/lib/quote-logic';
 import heroLivingImg from '@/src/assets/images/hero_well_clean_living_1796065407632.jpg';
-
-function WhatsAppIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="#25D366"
-      aria-hidden="true"
-      className="h-5 w-5 shrink-0"
-    >
-      <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.281-1.375c1.469.797 3.109 1.219 4.75 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.516.078-1.172.109-1.891-.125-.438-.141-1-.328-1.719-.641-3.016-1.297-4.984-4.328-5.141-4.531-.141-.203-1.219-1.625-1.219-3.109s.766-2.203 1.047-2.5c.266-.297.594-.375.797-.375.203 0 .391.016.563.016.188.016.438-.063.672.516.25.609.859 2.094.938 2.25.078.156.125.344.031.547-.109.203-.156.328-.313.5-.156.188-.328.406-.469.547-.156.156-.313.328-.141.641.188.297.813 1.344 1.75 2.172 1.203 1.063 2.219 1.391 2.531 1.547.297.156.484.125.656-.078.188-.203.766-.891.969-1.203.203-.297.406-.25.688-.156.281.109 1.781.844 2.094 1 .297.141.5.219.578.344.078.125.078.734-.172 1.438z" />
-    </svg>
-  );
-}
 
 export default function HeroSection() {
   const directWhatsappUrl = buildWhatsAppUrl(
@@ -73,7 +66,10 @@ export default function HeroSection() {
                   rel="noopener noreferrer"
                   className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm sm:text-base font-medium text-slate-900 transition-colors duration-150 hover:border-slate-400 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80 active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400"
                 >
-                  <WhatsAppIcon />
+                  <MessageCircle
+                    className="h-5 w-5 shrink-0 text-[#25D366]"
+                    aria-hidden="true"
+                  />
                   <span>WhatsApp</span>
                 </a>
               </div>
