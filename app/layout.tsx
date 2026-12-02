@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { ImageResponse } from 'next/og';
 import { Plus_Jakarta_Sans, DM_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 
@@ -33,6 +34,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
+  icons: {
+    icon: '/favicon.ico',
+    shortcut: '/logo-wellclean.jpg',
+    apple: '/logo-wellclean.jpg',
+  },
   alternates: {
     canonical: SITE_URL,
   },

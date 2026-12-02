@@ -2,10 +2,20 @@ export type ServiceCategory = 'Tapicería y Textiles' | 'Espacios y Propiedades'
 
 export type PricingStatus = 'confirmed' | 'pending_confirmation';
 
+export type PricingMode =
+  | 'fixed'
+  | 'unit_estimate'
+  | 'starting_from'
+  | 'pending_confirmation';
+
 export interface ServiceSizeOption {
   id: string;
   label: string;
   confirmedPrice: number | null; // null => Cotización por confirmar
+  pricingMode?: PricingMode;
+  unitName?: string; // ej. 'pie', 'mt²', 'pliego'
+  maxQuantity?: number; // defecto 20; hasta 200 para servicios por medida
+  requiresQuoteConfirmation?: boolean;
   note?: string;
 }
 
@@ -19,6 +29,7 @@ export interface ServiceItem {
   confirmedPrice: number | null;
   confirmedLabel?: string;
   unitLabel: string;
+  maxQuantity?: number;
   minDurationMinutes: number;
   sizeOptions: ServiceSizeOption[];
   supportsCarpetMode?: boolean;
@@ -64,6 +75,10 @@ export interface QuoteCalculation {
   service: ServiceItem;
   sizeOption: ServiceSizeOption;
   zone: CoverageZone;
+  pricingMode: PricingMode;
+  requiresQuoteConfirmation: boolean;
+  maxQuantity: number;
+  unitLabelForQty: string;
   confirmedBaseTotal: number | null;
   usingEditableDraftRate: boolean;
   hasPendingConfirmationItems: boolean;

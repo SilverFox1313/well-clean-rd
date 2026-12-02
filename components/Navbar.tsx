@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { Menu, Sparkles, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BUSINESS_INFO } from '@/data/wellclean-config';
@@ -22,10 +23,17 @@ export default function Navbar() {
         {/* Zona 1: Marca (elemento único, una sola línea) */}
         <a
           href="#inicio"
-          className="inline-flex h-10 items-center gap-2 font-display text-lg font-bold tracking-tight leading-none text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400 rounded-sm"
+          className="inline-flex h-10 items-center gap-2.5 font-display text-lg font-bold tracking-tight leading-none text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400 rounded-sm"
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cyan-700/10 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-400">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
+          <span className="relative flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-cyan-500/40 bg-white shadow-xs dark:border-cyan-400/50 dark:bg-[#0a1016]">
+            <Image
+              src="/logo-wellclean.jpg"
+              alt="Logo Well Clean RD"
+              fill
+              sizes="36px"
+              className="object-cover"
+              referrerPolicy="no-referrer"
+            />
           </span>
           <span>{BUSINESS_INFO.brandName}</span>
         </a>

@@ -25,6 +25,7 @@ import {
   buildWhatsAppUrl,
   calculateQuote,
   formatCurrencyRD,
+  formatSizeOptionPriceSuffix,
   generateSlotsForDay,
   generateUpcomingDays,
 } from '@/lib/quote-logic';
@@ -243,10 +244,13 @@ export default function QuoteAndBookingSection({
   const handleServiceChange = (serviceId: string) => {
     const nextService =
       SERVICES_CATALOG.find((s) => s.id === serviceId) ?? SERVICES_CATALOG[0];
+    const nextMaxQty =
+      nextService.sizeOptions[0].maxQuantity ?? nextService.maxQuantity ?? 20;
     onChangeSelection((prev) => ({
       ...prev,
       serviceId: nextService.id,
       sizeOptionId: nextService.sizeOptions[0].id,
+      quantity: Math.max(1, Math.min(nextMaxQty, prev.quantity)),
       carpetMode: nextService.supportsCarpetMode
         ? prev.carpetMode ?? 'profundo_retiro'
         : undefined,
@@ -294,7 +298,10 @@ export default function QuoteAndBookingSection({
     const reservedTimeLabel = booking.timeLabel;
     const safeQuantity = Math.max(
       1,
-      Math.min(20, Math.floor(Number(selection.quantity) || 1))
+      Math.min(
+        calculation.maxQuantity,
+        Math.floor(Number(selection.quantity) || 1)
+      )
     );
     const effectiveCarpetMode = selection.carpetMode ?? 'profundo_retiro';
     const registeredSizeLabel = calculation.service.supportsCarpetMode
@@ -453,8 +460,8 @@ export default function QuoteAndBookingSection({
                     {SERVICES_CATALOG.map((service) => (
                       <option key={service.id} value={service.id}>
                         {service.name}
-                        {service.confirmedPrice !== null
-                          ? ` (2+3 = ${formatCurrencyRD(service.confirmedPrice)})`
+                        {service.confirmedLabel
+                          ? ` (${service.confirmedLabel})`
                           : ''}
                       </option>
                     ))}
@@ -485,9 +492,7 @@ export default function QuoteAndBookingSection({
                       {currentService.sizeOptions.map((opt) => (
                         <option key={opt.id} value={opt.id}>
                           {opt.label}
-                          {opt.confirmedPrice !== null
-                            ? ` — ${formatCurrencyRD(opt.confirmedPrice)}`
-                            : ''}
+                          {formatSizeOptionPriceSuffix(opt)}
                         </option>
                       ))}
                     </select>
@@ -510,26 +515,44 @@ export default function QuoteAndBookingSection({
                             quantity: Math.max(1, prev.quantity - 1),
                           }))
                         }
-                        className="flex h-8 w-8 md:h-10 md:w-10 items-center justify-center rounded-lg text-base md:text-lg font-medium text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#131d26]"
+                        className="flex h-8 w-8 md:h-10 md:w-10 shrink-0 items-center justify-center rounded-lg text-base md:text-lg font-medium text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#131d26]"
                       >
                         -
                       </button>
-                      <span
+                      <input
                         id="quote-qty"
-                        className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100"
-                      >
-                        {selection.quantity}
-                      </span>
+                        type="number"
+                        min={1}
+                        max={calculation.maxQuantity}
+                        value={selection.quantity}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) => {
+                          const raw = Number(e.target.value);
+                          if (!Number.isFinite(raw)) return;
+                          const clamped = Math.max(
+                            1,
+                            Math.min(calculation.maxQuantity, Math.floor(raw))
+                          );
+                          onChangeSelection((prev) => ({
+                            ...prev,
+                            quantity: clamped,
+                          }));
+                        }}
+                        className="w-12 bg-transparent text-center font-mono text-sm font-semibold tabular-nums text-slate-900 focus:outline-none dark:text-slate-100 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      />
                       <button
                         type="button"
                         aria-label="Aumentar cantidad"
                         onClick={() =>
                           onChangeSelection((prev) => ({
                             ...prev,
-                            quantity: Math.min(20, prev.quantity + 1),
+                            quantity: Math.min(
+                              calculation.maxQuantity,
+                              prev.quantity + 1
+                            ),
                           }))
                         }
-                        className="flex h-8 w-8 md:h-10 md:w-10 items-center justify-center rounded-lg text-base md:text-lg font-medium text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#131d26]"
+                        className="flex h-8 w-8 md:h-10 md:w-10 shrink-0 items-center justify-center rounded-lg text-base md:text-lg font-medium text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#131d26]"
                       >
                         +
                       </button>
@@ -995,16 +1018,29 @@ export default function QuoteAndBookingSection({
                   {calculation.service.name}
                 </h3>
                 <p className="mt-0.5 md:mt-1 text-xs text-slate-600 dark:text-slate-400">
-                  {calculation.sizeOption.label} · Cantidad: {selection.quantity}
+                  {calculation.sizeOption.label} ·{' '}
+                  {calculation.pricingMode === 'unit_estimate'
+                    ? `${selection.quantity} ${calculation.service.unitLabel}`
+                    : `Cantidad: ${selection.quantity}`}
                 </p>
               </div>
 
               <dl className="mt-3.5 md:mt-5 space-y-2 md:space-y-3 text-xs md:text-sm">
                 <div className="flex items-start justify-between gap-4">
-                  <dt className="text-slate-600 dark:text-slate-400">Tarifa base</dt>
+                  <dt className="text-slate-600 dark:text-slate-400">
+                    {calculation.pricingMode === 'starting_from'
+                      ? 'Tarifa base (desde)'
+                      : calculation.pricingMode === 'unit_estimate'
+                      ? 'Cálculo por medida'
+                      : 'Tarifa base'}
+                  </dt>
                   <dd className="text-right font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                     {calculation.confirmedBaseTotal !== null
-                      ? formatCurrencyRD(calculation.confirmedBaseTotal)
+                      ? calculation.pricingMode === 'starting_from'
+                        ? `Desde ${formatCurrencyRD(calculation.confirmedBaseTotal)}`
+                        : calculation.pricingMode === 'unit_estimate'
+                        ? `~${formatCurrencyRD(calculation.confirmedBaseTotal)}`
+                        : formatCurrencyRD(calculation.confirmedBaseTotal)
                       : 'Por confirmar'}
                   </dd>
                 </div>

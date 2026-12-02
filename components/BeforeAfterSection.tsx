@@ -20,6 +20,7 @@ import {
   buildWhatsAppUrl,
   calculateQuote,
   formatCurrencyRD,
+  formatSizeOptionPriceSuffix,
 } from '@/lib/quote-logic';
 import type { QuoteSelection } from '@/types/wellclean';
 
@@ -37,9 +38,9 @@ interface BeforeAfterItem {
 const TRANSFORMATIONS: BeforeAfterItem[] = [
   {
     id: 'sofa-modular',
-    title: 'Lavado Profundo de Sofá Modular (2+3 Plazas)',
+    title: 'Lavado Profundo de Sofá Modular / Tipo L',
     serviceId: 'muebles',
-    defaultSizeOptionId: 'muebles-2-3',
+    defaultSizeOptionId: 'muebles-tipo-l-4p',
     description:
       'Remoción completa de polvo incrustado, manchas de uso diario y devolución del tono original de la tela sin dañar las fibras.',
     beforeImg: '/assets/aistudio/IMG-20261202-WA0004_b51edd93.jpg',
@@ -54,7 +55,7 @@ const TRANSFORMATIONS: BeforeAfterItem[] = [
     id: 'colchom-desinfeccion',
     title: 'Higienización y Desinfección de Colchón',
     serviceId: 'colchones',
-    defaultSizeOptionId: 'colchon-queen',
+    defaultSizeOptionId: 'colchon-full-queen-1-lado',
     description:
       'Extracción profunda de ácaros, alérgenos y manchas acumuladas, garantizando un descanso fresco y totalmente higienizado.',
     beforeImg: '/before-after/colchon-antes.jpg',
@@ -69,7 +70,7 @@ const TRANSFORMATIONS: BeforeAfterItem[] = [
     id: 'sofa-cama',
     title: 'Restauración y Limpieza de Sofá Cama',
     serviceId: 'muebles',
-    defaultSizeOptionId: 'muebles-en-l',
+    defaultSizeOptionId: 'muebles-sofa-cama-sencillo',
     description:
       'Limpieza profunda en tapicería abatible expuesta a alto tráfico y manchas persistentes.',
     beforeImg: '/assets/aistudio/IMG-20261202-WA0006_bc407368.jpg',
@@ -83,10 +84,10 @@ const TRANSFORMATIONS: BeforeAfterItem[] = [
   {
     id: 'butaca-tapiceria',
     title: 'Limpieza de Butaca / Sillón Individual',
-    serviceId: 'muebles',
-    defaultSizeOptionId: 'muebles-1-plaza',
+    serviceId: 'sillas-sillones',
+    defaultSizeOptionId: 'silla-butaca',
     description:
-      'Higienización delicada respetando la textura y color original de butacas decorativas y de sala.',
+      'Higienización delicada respetando la textura y color original de butacas decorativas, sillas y sillones.',
     beforeImg: '/before-after/butaca-antes.jpg',
     afterImg: '/before-after/butaca-despues.jpg',
     highlights: [
@@ -149,10 +150,13 @@ export default function BeforeAfterSection({
     }));
   };
 
-  const updateCardQuantity = (cardId: string, delta: number) => {
+  const updateCardQuantity = (cardId: string, delta: number, maxQty = 20) => {
     setCardConfigs((prev) => {
       const current = prev[cardId];
-      const nextQty = Math.max(1, Math.min(20, (current?.quantity ?? 1) + delta));
+      const nextQty = Math.max(
+        1,
+        Math.min(maxQty, (current?.quantity ?? 1) + delta)
+      );
       return {
         ...prev,
         [cardId]: {
@@ -320,7 +324,8 @@ export default function BeforeAfterSection({
                       </span>
                       {serviceItem.confirmedPrice !== null && (
                         <span className="font-mono text-[11px] font-semibold tabular-nums text-slate-600 dark:text-slate-300">
-                          2+3 desde {formatCurrencyRD(serviceItem.confirmedPrice)}
+                          {serviceItem.confirmedLabel ??
+                            `Desde ${formatCurrencyRD(serviceItem.confirmedPrice)}`}
                         </span>
                       )}
                     </div>
@@ -371,9 +376,7 @@ export default function BeforeAfterSection({
                             {serviceItem.sizeOptions.map((opt) => (
                               <option key={opt.id} value={opt.id}>
                                 {opt.label}
-                                {opt.confirmedPrice !== null
-                                  ? ` — ${formatCurrencyRD(opt.confirmedPrice)}`
-                                  : ''}
+                                {formatSizeOptionPriceSuffix(opt)}
                               </option>
                             ))}
                           </select>
@@ -387,7 +390,13 @@ export default function BeforeAfterSection({
                             <button
                               type="button"
                               aria-label={`Disminuir cantidad para ${item.title}`}
-                              onClick={() => updateCardQuantity(item.id, -1)}
+                              onClick={() =>
+                                updateCardQuantity(
+                                  item.id,
+                                  -1,
+                                  cardCalculation.maxQuantity
+                                )
+                              }
                               className="flex h-8 w-8 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#131d26]"
                             >
                               <Minus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -398,7 +407,13 @@ export default function BeforeAfterSection({
                             <button
                               type="button"
                               aria-label={`Aumentar cantidad para ${item.title}`}
-                              onClick={() => updateCardQuantity(item.id, 1)}
+                              onClick={() =>
+                                updateCardQuantity(
+                                  item.id,
+                                  1,
+                                  cardCalculation.maxQuantity
+                                )
+                              }
                               className="flex h-8 w-8 items-center justify-center rounded-md text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#131d26]"
                             >
                               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -483,12 +498,12 @@ export default function BeforeAfterSection({
               href="#cotizador"
               className="mt-2 sm:mt-0 inline-flex items-center gap-1 text-xs font-semibold text-cyan-700 hover:underline dark:text-cyan-400 whitespace-nowrap"
             >
-              <span>Ver los 9 servicios en el cotizador</span>
+              <span>Ver los {SERVICES_CATALOG.length} servicios en el cotizador</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {ADDITIONAL_SERVICES.map((service) => (
               <button
                 key={service.id}
@@ -500,14 +515,14 @@ export default function BeforeAfterSection({
                     quantity: 1,
                   })
                 }
-                className="group flex min-h-[56px] items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left transition-colors hover:border-cyan-600 hover:bg-cyan-50/60 dark:border-slate-800 dark:bg-[#080d12] dark:hover:border-cyan-400/50 dark:hover:bg-[#131d26]"
+                className="group flex min-h-[58px] items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left transition-colors hover:border-cyan-600 hover:bg-cyan-50/60 dark:border-slate-800 dark:bg-[#080d12] dark:hover:border-cyan-400/50 dark:hover:bg-[#131d26]"
               >
                 <div className="min-w-0">
                   <p className="truncate font-display text-xs sm:text-sm font-semibold text-slate-900 group-hover:text-cyan-800 dark:text-slate-100 dark:group-hover:text-cyan-300">
                     {service.name}
                   </p>
                   <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                    {service.category}
+                    {service.confirmedLabel ?? service.category}
                   </p>
                 </div>
                 <ArrowRight

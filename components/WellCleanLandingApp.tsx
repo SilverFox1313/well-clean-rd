@@ -36,9 +36,10 @@ export default function WellCleanLandingApp() {
     const validSize =
       found.sizeOptions.find((opt) => opt.id === payload.sizeOptionId) ??
       found.sizeOptions[0];
+    const maxQty = validSize.maxQuantity ?? found.maxQuantity ?? 20;
     const safeQuantity = Math.max(
       1,
-      Math.min(20, Math.floor(Number(payload.quantity) || 1))
+      Math.min(maxQty, Math.floor(Number(payload.quantity) || 1))
     );
 
     setQuoteSelection((prev) => ({

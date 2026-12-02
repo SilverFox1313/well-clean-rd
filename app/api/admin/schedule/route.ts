@@ -300,10 +300,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const maxAllowedQty = service.maxQuantity ?? 20;
     const quantity = Number(body.quantity ?? 1);
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+    if (
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      quantity > maxAllowedQty
+    ) {
       return NextResponse.json(
-        { error: 'Cantidad inválida (1–20).' },
+        { error: `Cantidad inválida (1–${maxAllowedQty}).` },
         { status: 400 }
       );
     }

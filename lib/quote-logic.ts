@@ -6,8 +6,10 @@ import {
 import type {
   BookingSlotSelection,
   DayOption,
+  PricingMode,
   QuoteCalculation,
   QuoteSelection,
+  ServiceSizeOption,
   TimeSlotOption,
 } from '@/types/wellclean';
 
@@ -20,6 +22,18 @@ const CURRENCY_FORMATTER = new Intl.NumberFormat('en-US', {
 
 export function formatCurrencyRD(amount: number): string {
   return `RD$${CURRENCY_FORMATTER.format(amount)}`;
+}
+
+export function formatSizeOptionPriceSuffix(opt: ServiceSizeOption): string {
+  if (opt.confirmedPrice === null) return '';
+  const mode: PricingMode = opt.pricingMode ?? 'fixed';
+  if (mode === 'unit_estimate') {
+    return ` — ${formatCurrencyRD(opt.confirmedPrice)}/${opt.unitName ?? 'ud.'} (req. cot.)`;
+  }
+  if (mode === 'starting_from') {
+    return ` — Desde ${formatCurrencyRD(opt.confirmedPrice)} (req. cot.)`;
+  }
+  return ` — ${formatCurrencyRD(opt.confirmedPrice)}`;
 }
 
 /**
@@ -64,8 +78,24 @@ export function calculateQuote(selection: QuoteSelection): QuoteCalculation {
   const zone =
     COVERAGE_ZONES.find((z) => z.id === selection.zoneId) ?? COVERAGE_ZONES[0];
 
-  const qty = Math.max(1, Math.min(20, Math.floor(Number(selection.quantity) || 1)));
-  const hasPetAddon = service.supportsPetAddon && Boolean(selection.hasPetStainsOrOdor);
+  const maxQuantity = sizeOption.maxQuantity ?? service.maxQuantity ?? 20;
+  const qty = Math.max(
+    1,
+    Math.min(maxQuantity, Math.floor(Number(selection.quantity) || 1))
+  );
+  const unitLabelForQty = sizeOption.unitName ?? service.unitLabel;
+  const hasPetAddon =
+    service.supportsPetAddon && Boolean(selection.hasPetStainsOrOdor);
+
+  const pricingMode: PricingMode =
+    sizeOption.pricingMode ??
+    (sizeOption.confirmedPrice !== null ? 'fixed' : 'pending_confirmation');
+  const requiresQuoteConfirmation = Boolean(
+    sizeOption.requiresQuoteConfirmation ||
+      pricingMode === 'unit_estimate' ||
+      pricingMode === 'starting_from' ||
+      pricingMode === 'pending_confirmation'
+  );
 
   let confirmedBaseTotal: number | null = null;
   let usingEditableDraftRate = false;
@@ -92,6 +122,18 @@ export function calculateQuote(selection: QuoteSelection): QuoteCalculation {
     pendingReasons.push(
       'Monto calculado con tarifa editable de referencia (sujeta a confirmación)'
     );
+  } else if (pricingMode === 'unit_estimate' && sizeOption.confirmedPrice !== null) {
+    pendingReasons.push(
+      `Servicio especial por medida (${formatCurrencyRD(
+        sizeOption.confirmedPrice
+      )}/${unitLabelForQty}): requiere cotización y verificación final`
+    );
+  } else if (pricingMode === 'starting_from' && sizeOption.confirmedPrice !== null) {
+    pendingReasons.push(
+      `Servicio especial desde ${formatCurrencyRD(
+        sizeOption.confirmedPrice
+      )}: el monto final requiere cotización según tamaño y material`
+    );
   }
 
   if (hasPetAddon) {
@@ -106,13 +148,25 @@ export function calculateQuote(selection: QuoteSelection): QuoteCalculation {
     );
   }
 
+  const hasExtras = hasPetAddon || zone.hasExtraTransferFee;
   let estimatedDisplay = 'Cotización por confirmar';
+
   if (confirmedBaseTotal !== null) {
     const baseStr = formatCurrencyRD(confirmedBaseTotal);
-    const hasExtras = hasPetAddon || zone.hasExtraTransferFee;
-    estimatedDisplay = hasExtras
-      ? `${baseStr} + adicionales por confirmar`
-      : baseStr;
+    if (pricingMode === 'unit_estimate' && sizeOption.confirmedPrice !== null) {
+      const unitRateStr = `${formatCurrencyRD(sizeOption.confirmedPrice)}/${unitLabelForQty}`;
+      estimatedDisplay = hasExtras
+        ? `~${baseStr} (${qty} × ${unitRateStr} · req. cotización + adicionales)`
+        : `~${baseStr} (${qty} × ${unitRateStr} · req. cotización)`;
+    } else if (pricingMode === 'starting_from') {
+      estimatedDisplay = hasExtras
+        ? `Desde ${baseStr} (req. cotización + adicionales)`
+        : `Desde ${baseStr} (req. cotización)`;
+    } else {
+      estimatedDisplay = hasExtras
+        ? `${baseStr} + adicionales por confirmar`
+        : baseStr;
+    }
   }
 
   const transferDisplay = zone.hasExtraTransferFee
@@ -127,6 +181,10 @@ export function calculateQuote(selection: QuoteSelection): QuoteCalculation {
     service,
     sizeOption,
     zone,
+    pricingMode,
+    requiresQuoteConfirmation,
+    maxQuantity,
+    unitLabelForQty,
     confirmedBaseTotal,
     usingEditableDraftRate,
     hasPendingConfirmationItems: pendingReasons.length > 0,
@@ -433,13 +491,41 @@ export function buildWhatsAppMessage(params: {
     lines.push(`• Teléfono: ${safeClientPhone}`);
   }
 
-  const qty = Math.max(1, Math.min(20, Math.floor(Number(selection.quantity) || 1)));
+  const qty = Math.max(
+    1,
+    Math.min(
+      calculation.maxQuantity,
+      Math.floor(Number(selection.quantity) || 1)
+    )
+  );
 
   lines.push(
     `• Servicio: ${service.name}`,
     `• Tamaño / Modalidad: ${sizeOption.label}`,
-    `• Cantidad: ${qty}`
+    calculation.pricingMode === 'unit_estimate'
+      ? `• Cantidad / Medida: ${qty} ${service.unitLabel}`
+      : `• Cantidad: ${qty}`
   );
+
+  if (
+    calculation.pricingMode === 'unit_estimate' &&
+    sizeOption.confirmedPrice !== null
+  ) {
+    lines.push(
+      `• Tarifa unitaria base: ${formatCurrencyRD(
+        sizeOption.confirmedPrice
+      )}/${calculation.unitLabelForQty} (requiere cotización)`
+    );
+  } else if (
+    calculation.pricingMode === 'starting_from' &&
+    sizeOption.confirmedPrice !== null
+  ) {
+    lines.push(
+      `• Tarifa base: Desde ${formatCurrencyRD(
+        sizeOption.confirmedPrice
+      )} (requiere cotización)`
+    );
+  }
 
   if (service.supportsCarpetMode) {
     const effectiveCarpetMode = selection.carpetMode ?? 'profundo_retiro';

@@ -76,7 +76,7 @@ export default function HeroSection() {
             </div>
 
             <p className="mt-6 text-xs text-slate-500 dark:text-slate-400">
-              Referencia: Lavado de muebles 2+3 desde RD$3,000 · Cotización rápida según servicio y zona.
+              Tarifas oficiales: Sillas desde RD$300 · Muebles desde RD$650/puesto · Colchones desde RD$2,000.
             </p>
           </motion.div>
 

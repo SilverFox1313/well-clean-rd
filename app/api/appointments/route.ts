@@ -266,10 +266,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const maxAllowedQty = sizeOption.maxQuantity ?? service.maxQuantity ?? 20;
   const rawQty = Number(body.quantity ?? 1);
-  if (!Number.isInteger(rawQty) || rawQty < 1 || rawQty > 20) {
+  if (!Number.isInteger(rawQty) || rawQty < 1 || rawQty > maxAllowedQty) {
     return NextResponse.json(
-      { error: 'La cantidad debe estar entre 1 y 20.' },
+      { error: `La cantidad debe estar entre 1 y ${maxAllowedQty}.` },
       { status: 400 }
     );
   }
@@ -329,7 +330,9 @@ export async function POST(req: NextRequest) {
     : undefined;
 
   const rawCustomRate =
-    body.editableCustomRate !== null && body.editableCustomRate !== undefined
+    sizeOption.confirmedPrice === null &&
+    body.editableCustomRate !== null &&
+    body.editableCustomRate !== undefined
       ? Number(body.editableCustomRate)
       : null;
   const editableCustomRate =

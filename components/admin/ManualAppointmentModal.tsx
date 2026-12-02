@@ -4,7 +4,9 @@ import { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { COVERAGE_ZONES, SERVICES_CATALOG } from '@/data/wellclean-config';
 import {
+  calculateQuote,
   formatCurrencyRD,
+  formatSizeOptionPriceSuffix,
   generateAdminSlotsForDay,
   generateWeekDays,
 } from '@/lib/quote-logic';
@@ -122,17 +124,27 @@ function ManualAppointmentModalForm({
     const chosenSlot =
       daySlots.find((s) => s.id === selectedSlotId && s.isAvailable) ?? null;
 
-    const safeQty = Math.min(20, Math.max(1, Math.floor(Number(quantity) || 1)));
+    const maxQty = selectedSize.maxQuantity ?? selectedService.maxQuantity ?? 20;
+    const safeQty = Math.min(maxQty, Math.max(1, Math.floor(Number(quantity) || 1)));
 
-    let estimatedDisplay = 'Cotización por confirmar';
+    const quoteCalc = calculateQuote({
+      serviceId: selectedService.id,
+      sizeOptionId: selectedSize.id,
+      quantity: safeQty,
+      hasPetStainsOrOdor: selectedService.supportsPetAddon ? hasPetAddon : false,
+      zoneId: selectedZone.id,
+      specificSectorOrAddress: sectorOrAddress.trim(),
+      editableCustomRate: null,
+      clientNotes: notes.trim(),
+    });
+
+    let estimatedDisplay = quoteCalc.estimatedDisplay;
     if (customEstimate.trim()) {
       const numeric = Number(customEstimate);
       estimatedDisplay =
         !Number.isNaN(numeric) && numeric > 0
           ? formatCurrencyRD(numeric)
           : customEstimate.trim();
-    } else if (selectedSize.confirmedPrice !== null) {
-      estimatedDisplay = formatCurrencyRD(selectedSize.confirmedPrice * safeQty);
     }
 
     setErrorMsg(null);
@@ -295,13 +307,18 @@ function ManualAppointmentModalForm({
                 id="manual-qty"
                 type="number"
                 min={1}
-                max={20}
+                max={selectedSize.maxQuantity ?? selectedService.maxQuantity ?? 20}
                 value={quantity}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const maxQty =
+                    selectedSize.maxQuantity ?? selectedService.maxQuantity ?? 20;
                   setQuantity(
-                    Math.min(20, Math.max(1, Math.floor(Number(e.target.value) || 1)))
-                  )
-                }
+                    Math.min(
+                      maxQty,
+                      Math.max(1, Math.floor(Number(e.target.value) || 1))
+                    )
+                  );
+                }}
                 className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:focus:border-cyan-400"
               />
             </div>
@@ -345,6 +362,7 @@ function ManualAppointmentModalForm({
                 {selectedService.sizeOptions.map((opt) => (
                   <option key={opt.id} value={opt.id}>
                     {opt.label}
+                    {formatSizeOptionPriceSuffix(opt)}
                   </option>
                 ))}
               </select>
