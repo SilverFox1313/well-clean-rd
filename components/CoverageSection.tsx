@@ -537,7 +537,7 @@ export default function CoverageSection({
 
           {/* Barra compacta de zona seleccionada (vista móvil) */}
           <div className="block md:hidden rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#0e151b]">
-            <div className="flex items-center justify-between gap-3">
+            <div data-faq-avoid="true" className="flex items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex items-start gap-1.5">
                   <MapPin

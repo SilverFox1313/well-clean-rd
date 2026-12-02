@@ -7,7 +7,7 @@ import { BUSINESS_INFO } from '@/data/wellclean-config';
 import ThemeToggle from '@/components/ThemeToggle';
 
 const NAV_LINKS = [
-  { href: '#servicios', label: 'Servicios' },
+  { href: '#transformaciones', label: 'Servicios y Resultados' },
   { href: '#cobertura', label: 'Cobertura' },
   { href: '#cotizador', label: 'Cotizador' },
   { href: '#faq', label: 'FAQ' },

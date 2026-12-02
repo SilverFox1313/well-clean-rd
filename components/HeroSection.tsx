@@ -58,7 +58,7 @@ export default function HeroSection() {
               </p>
 
               {/* Acciones principales optimizadas para pulgar */}
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div data-faq-avoid="true" className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <a
                   href="#cotizador"
                   className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-cyan-700 px-6 py-3 text-sm sm:text-base font-semibold text-white transition-colors duration-150 hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-300"

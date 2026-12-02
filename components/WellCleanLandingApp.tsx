@@ -5,7 +5,9 @@ import { COVERAGE_ZONES, SERVICES_CATALOG } from '@/data/wellclean-config';
 import type { QuoteSelection } from '@/types/wellclean';
 import Navbar from '@/components/Navbar';
 import HeroSection from '@/components/HeroSection';
-import ServicesCatalog from '@/components/ServicesCatalog';
+import BeforeAfterSection, {
+  type QuickQuotePayload,
+} from '@/components/BeforeAfterSection';
 import CoverageSection from '@/components/CoverageSection';
 import QuoteAndBookingSection from '@/components/QuoteAndBookingSection';
 import FaqChatbot from '@/components/FaqChatbot';
@@ -27,13 +29,23 @@ export default function WellCleanLandingApp() {
     clientNotes: '',
   });
 
-  const handleSelectServiceFromCatalog = (serviceId: string) => {
+  const handleApplyQuickQuote = (payload: QuickQuotePayload) => {
     const found =
-      SERVICES_CATALOG.find((s) => s.id === serviceId) ?? SERVICES_CATALOG[0];
+      SERVICES_CATALOG.find((s) => s.id === payload.serviceId) ??
+      SERVICES_CATALOG[0];
+    const validSize =
+      found.sizeOptions.find((opt) => opt.id === payload.sizeOptionId) ??
+      found.sizeOptions[0];
+    const safeQuantity = Math.max(
+      1,
+      Math.min(20, Math.floor(Number(payload.quantity) || 1))
+    );
+
     setQuoteSelection((prev) => ({
       ...prev,
       serviceId: found.id,
-      sizeOptionId: found.sizeOptions[0].id,
+      sizeOptionId: validSize.id,
+      quantity: safeQuantity,
       carpetMode: found.supportsCarpetMode
         ? prev.carpetMode ?? 'profundo_retiro'
         : undefined,
@@ -56,9 +68,9 @@ export default function WellCleanLandingApp() {
       <Navbar />
       <main>
         <HeroSection />
-        <ServicesCatalog
-          selectedServiceId={quoteSelection.serviceId}
-          onSelectServiceForQuote={handleSelectServiceFromCatalog}
+        <BeforeAfterSection
+          selectedZoneId={quoteSelection.zoneId}
+          onApplyQuickQuote={handleApplyQuickQuote}
         />
         <CoverageSection
           selectedZoneId={quoteSelection.zoneId}

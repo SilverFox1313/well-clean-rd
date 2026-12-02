@@ -158,6 +158,7 @@ function ChatbotConversationPanel({
 export default function FaqChatbot() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isQuoteActionsVisible, setIsQuoteActionsVisible] = useState(false);
+  const [isCtaNearBottom, setIsCtaNearBottom] = useState(false);
   const [isFaqSectionVisible, setIsFaqSectionVisible] = useState(false);
   const [inputText, setInputText] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -177,6 +178,10 @@ export default function FaqChatbot() {
 
     const quoteTarget = document.getElementById('cotizador-actions');
     const faqTarget = document.getElementById('faq');
+    const avoidTargets = Array.from(
+      document.querySelectorAll('[data-faq-avoid="true"]')
+    );
+    const activeAvoidSet = new Set<Element>();
 
     const quoteObserver = quoteTarget
       ? new IntersectionObserver(
@@ -196,12 +201,38 @@ export default function FaqChatbot() {
         )
       : null;
 
+    const avoidObserver =
+      avoidTargets.length > 0
+        ? new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) {
+                if (entry.isIntersecting) {
+                  activeAvoidSet.add(entry.target);
+                } else {
+                  activeAvoidSet.delete(entry.target);
+                }
+              }
+              setIsCtaNearBottom(activeAvoidSet.size > 0);
+            },
+            {
+              rootMargin: '-58% 0px 0px 0px',
+              threshold: 0,
+            }
+          )
+        : null;
+
     if (quoteTarget && quoteObserver) quoteObserver.observe(quoteTarget);
     if (faqTarget && faqObserver) faqObserver.observe(faqTarget);
+    if (avoidObserver) {
+      for (const target of avoidTargets) {
+        avoidObserver.observe(target);
+      }
+    }
 
     return () => {
       quoteObserver?.disconnect();
       faqObserver?.disconnect();
+      avoidObserver?.disconnect();
     };
   }, []);
 
@@ -297,7 +328,7 @@ export default function FaqChatbot() {
         className={`fixed bottom-4 right-4 z-30 transition-all duration-150 ${
           isFaqSectionVisible
             ? 'pointer-events-none translate-y-2 opacity-0'
-            : isQuoteActionsVisible
+            : isQuoteActionsVisible || isCtaNearBottom
             ? 'pointer-events-none translate-y-2 opacity-0 md:pointer-events-auto md:translate-y-0 md:opacity-100'
             : 'translate-y-0 opacity-100'
         }`}
@@ -308,7 +339,7 @@ export default function FaqChatbot() {
           onClick={() => setDrawerOpen((prev) => !prev)}
           aria-expanded={drawerOpen}
           aria-label="Abrir asistente de preguntas frecuentes"
-          className="inline-flex h-12 items-center gap-2 rounded-full border border-cyan-600/40 bg-white/95 px-4 text-sm font-semibold text-slate-900 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:border-cyan-700 hover:bg-slate-50 dark:border-cyan-500/30 dark:bg-[#131d26]/95 dark:text-slate-100 dark:shadow-black/50 dark:hover:border-cyan-400/60 dark:hover:bg-slate-700/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400"
+          className="inline-flex h-11 sm:h-12 items-center gap-2 rounded-full border border-cyan-600/40 bg-white/95 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-slate-900 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:border-cyan-700 hover:bg-slate-50 dark:border-cyan-500/30 dark:bg-[#131d26]/95 dark:text-slate-100 dark:shadow-black/50 dark:hover:border-cyan-400/60 dark:hover:bg-slate-700/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400"
         >
           <HelpCircle
             className="h-4 w-4 text-cyan-700 dark:text-cyan-400"
