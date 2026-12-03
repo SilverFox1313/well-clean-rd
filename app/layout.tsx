@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { ImageResponse } from 'next/og';
 import { Plus_Jakarta_Sans, DM_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 

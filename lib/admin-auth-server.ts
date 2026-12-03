@@ -1,8 +1,15 @@
 import crypto from 'node:crypto';
 import type { NextRequest, NextResponse } from 'next/server';
+import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 
 export const ADMIN_SESSION_COOKIE_NAME = 'wellclean_admin_session';
 const SESSION_MAX_AGE_SECONDS = 12 * 60 * 60; // 12 horas
+const CANONICAL_PRODUCTION_ORIGINS = [
+  'https://www.somoswellcleanrd.com',
+  'https://somoswellcleanrd.com',
+];
+const SAFE_DEPLOYMENT_HOST_RE =
+  /^(www\.)?somoswellcleanrd\.com$|^[a-z0-9-]+\.run\.app$|^[a-z0-9-]+\.vercel\.app$/i;
 
 interface RateLimitBucket {
   count: number;
@@ -21,14 +28,47 @@ function getRateLimitStore(): Map<string, RateLimitBucket> {
   return globalAuthStore.__wellcleanRateLimits;
 }
 
+function sanitizeIpCandidate(raw?: string | null): string | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().slice(0, 64);
+  if (!cleaned || !/^[0-9a-fA-F:.,\s]+$/.test(cleaned)) return null;
+  return cleaned;
+}
+
+/**
+ * Prioriza cabeceras de borde confiables de la plataforma y, si solo existe
+ * `x-forwarded-for`, toma el último salto agregado por el proxy en vez del primero
+ * (que puede venir falsificado desde el cliente).
+ */
 export function getClientIp(req: NextRequest): string {
+  const vercelForwarded = sanitizeIpCandidate(
+    req.headers.get('x-vercel-forwarded-for')?.split(',')[0]
+  );
+  if (vercelForwarded) return vercelForwarded;
+
+  const cfIp = sanitizeIpCandidate(req.headers.get('cf-connecting-ip'));
+  if (cfIp) return cfIp;
+
+  const flyIp = sanitizeIpCandidate(req.headers.get('fly-client-ip'));
+  if (flyIp) return flyIp;
+
+  const trueClientIp = sanitizeIpCandidate(req.headers.get('true-client-ip'));
+  if (trueClientIp) return trueClientIp;
+
+  const realIp = sanitizeIpCandidate(req.headers.get('x-real-ip'));
+  if (realIp) return realIp;
+
   const forwarded = req.headers.get('x-forwarded-for');
   if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim();
-    if (first) return first.slice(0, 64);
+    const parts = forwarded
+      .split(',')
+      .map((part) => sanitizeIpCandidate(part))
+      .filter((part): part is string => Boolean(part));
+    if (parts.length > 0) {
+      return parts[parts.length - 1];
+    }
   }
-  const realIp = req.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp.slice(0, 64);
+
   return 'unknown';
 }
 
@@ -68,30 +108,86 @@ export function checkRateLimit(
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
-export function peekRateLimitBlocked(bucketKey: string): {
-  blocked: boolean;
-  retryAfterSeconds: number;
-} {
-  const store = getRateLimitStore();
-  const current = store.get(bucketKey);
-  const now = Date.now();
-  if (!current || current.resetAt <= now) {
-    return { blocked: false, retryAfterSeconds: 0 };
+/**
+ * Aplica rate limit compartido vía RPC atómica en Supabase (`consume_rate_limit`)
+ * para consistencia entre instancias serverless, con respaldo en memoria si el RPC aún no existe.
+ */
+export async function checkSharedRateLimit(
+  bucketKey: string,
+  maxAttempts: number,
+  windowMs: number
+): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
+  const safeKey = bucketKey.slice(0, 128);
+  const admin = getSupabaseAdminClient();
+
+  if (admin) {
+    try {
+      const { data, error } = await admin.rpc('consume_rate_limit', {
+        p_bucket_key: safeKey,
+        p_max_attempts: maxAttempts,
+        p_window_ms: windowMs,
+      });
+
+      if (!error) {
+        const row = Array.isArray(data) ? data[0] : data;
+        if (
+          row &&
+          typeof row === 'object' &&
+          typeof (row as { allowed?: unknown }).allowed === 'boolean'
+        ) {
+          const allowed = (row as { allowed: boolean }).allowed;
+          const retryRaw = Number(
+            (row as { retry_after_seconds?: unknown }).retry_after_seconds ?? 0
+          );
+          return {
+            allowed,
+            retryAfterSeconds: allowed ? 0 : Math.max(1, Math.ceil(retryRaw)),
+          };
+        }
+      }
+    } catch {
+      // Fallback limpio al limitador en memoria si el RPC aún no está desplegado
+    }
   }
-  return { blocked: false, retryAfterSeconds: 0 };
+
+  return checkRateLimit(safeKey, maxAttempts, windowMs);
 }
 
-export function resetRateLimit(bucketKey: string): void {
-  getRateLimitStore().delete(bucketKey);
+export async function resetSharedRateLimit(bucketKey: string): Promise<void> {
+  const safeKey = bucketKey.slice(0, 128);
+  getRateLimitStore().delete(safeKey);
+
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    try {
+      await admin.from('rate_limits').delete().eq('bucket_key', safeKey);
+    } catch {
+      // Limpieza best-effort en almacén compartido
+    }
+  }
 }
 
 export function getConfiguredAdminPasscode(): string {
   return process.env.ADMIN_PASSCODE?.trim() ?? '';
 }
 
-export function getSessionSecret(): string {
-  const envSecret = process.env.ADMIN_SESSION_SECRET?.trim();
+export function isAdminSessionSecretConfigured(): boolean {
+  const envSecret = process.env.ADMIN_SESSION_SECRET?.trim() ?? '';
+  if (process.env.NODE_ENV === 'production') {
+    return envSecret.length > 0;
+  }
+  return true;
+}
+
+export function getSessionSecret(): string | null {
+  const envSecret = process.env.ADMIN_SESSION_SECRET?.trim() ?? '';
   if (envSecret) return envSecret;
+
+  // En producción se exige ADMIN_SESSION_SECRET explícita para evitar claves efímeras por instancia
+  if (process.env.NODE_ENV === 'production') {
+    return null;
+  }
+
   if (!globalAuthStore.__wellcleanSessionSecret) {
     globalAuthStore.__wellcleanSessionSecret = crypto
       .randomBytes(32)
@@ -101,13 +197,16 @@ export function getSessionSecret(): string {
 }
 
 /**
- * Deriva la clave HMAC combinando ADMIN_SESSION_SECRET y un hash del ADMIN_PASSCODE
+ * Deriva la clave HMAC combinando ADMIN_SESSION_SECRET y el ADMIN_PASSCODE
  * actual: si cualquiera de los dos rota en el servidor, las sesiones previas caducan.
  */
-function getEffectiveSigningKey(): Buffer {
+function getEffectiveSigningKey(): Buffer | null {
+  const secret = getSessionSecret();
   const envPasscode = getConfiguredAdminPasscode();
+  if (!secret || !envPasscode) return null;
+
   return crypto
-    .createHmac('sha256', getSessionSecret())
+    .createHmac('sha256', secret)
     .update(envPasscode, 'utf8')
     .digest();
 }
@@ -118,14 +217,17 @@ export function safeEqualStrings(a: string, b: string): boolean {
   return crypto.timingSafeEqual(digestA, digestB);
 }
 
-export function createSignedToken(): string {
+export function createSignedToken(): string | null {
+  const signingKey = getEffectiveSigningKey();
+  if (!signingKey) return null;
+
   const exp = Date.now() + SESSION_MAX_AGE_SECONDS * 1000;
   const payload = Buffer.from(
     JSON.stringify({ role: 'admin', exp }),
     'utf8'
   ).toString('base64url');
   const sig = crypto
-    .createHmac('sha256', getEffectiveSigningKey())
+    .createHmac('sha256', signingKey)
     .update(payload)
     .digest('base64url');
   return `${payload}.${sig}`;
@@ -133,7 +235,8 @@ export function createSignedToken(): string {
 
 export function verifySignedToken(token: string | null): boolean {
   if (!token) return false;
-  if (!getConfiguredAdminPasscode()) return false;
+  const signingKey = getEffectiveSigningKey();
+  if (!signingKey) return false;
 
   const parts = token.split('.');
   if (parts.length !== 2) return false;
@@ -141,7 +244,7 @@ export function verifySignedToken(token: string | null): boolean {
   if (!payload || !sig) return false;
 
   const expectedSig = crypto
-    .createHmac('sha256', getEffectiveSigningKey())
+    .createHmac('sha256', signingKey)
     .update(payload)
     .digest('base64url');
 
@@ -168,32 +271,82 @@ export function extractAdminSessionToken(req: NextRequest): string | null {
 }
 
 export function isAdminRequestAuthenticated(req: NextRequest): boolean {
-  if (!getConfiguredAdminPasscode()) return false;
+  if (!getConfiguredAdminPasscode() || !isAdminSessionSecretConfigured()) {
+    return false;
+  }
   return verifySignedToken(extractAdminSessionToken(req));
 }
 
-export function verifySameOriginMutation(req: NextRequest): boolean {
-  const customHeader = req.headers.get('x-requested-with');
-  const originHeader = req.headers.get('origin');
-  const expectedHost =
-    req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ||
-    req.headers.get('host')?.trim() ||
-    '';
+function getAllowedMutationOrigins(req: NextRequest): Set<string> {
+  const origins = new Set<string>(CANONICAL_PRODUCTION_ORIGINS);
 
-  if (originHeader) {
+  const envUrlCandidates = [
+    process.env.APP_URL,
+    process.env.NEXT_PUBLIC_SITE_URL,
+  ];
+  for (const raw of envUrlCandidates) {
+    if (!raw) continue;
     try {
-      const originHost = new URL(originHeader).host;
-      if (!expectedHost || originHost !== expectedHost) {
-        return false;
-      }
+      origins.add(new URL(raw).origin);
     } catch {
-      return false;
+      // Ignora URL malformada en entorno
     }
-  } else if (customHeader !== 'XMLHttpRequest') {
+  }
+
+  const hostCandidates = [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ];
+  for (const host of hostCandidates) {
+    const cleaned = host?.trim();
+    if (cleaned) {
+      origins.add(`https://${cleaned}`);
+    }
+  }
+
+  // Solo acepta `Host` directo (nunca `x-forwarded-host`) en dev local o hosts de despliegue verificados
+  const requestHost = req.headers.get('host')?.trim() ?? '';
+  if (requestHost) {
+    if (process.env.NODE_ENV !== 'production') {
+      origins.add(`http://${requestHost}`);
+      origins.add(`https://${requestHost}`);
+    } else {
+      const hostnameOnly = requestHost.split(':')[0] ?? '';
+      if (SAFE_DEPLOYMENT_HOST_RE.test(hostnameOnly)) {
+        origins.add(`https://${requestHost}`);
+      }
+    }
+  }
+
+  return origins;
+}
+
+export function verifySameOriginMutation(req: NextRequest): boolean {
+  if (req.headers.get('x-requested-with') !== 'XMLHttpRequest') {
     return false;
   }
 
-  return customHeader === 'XMLHttpRequest';
+  const secFetchSite = req.headers.get('sec-fetch-site')?.trim().toLowerCase();
+  if (secFetchSite && secFetchSite !== 'same-origin') {
+    return false;
+  }
+
+  const rawOrigin = req.headers.get('origin')?.trim();
+  const rawReferer = req.headers.get('referer')?.trim();
+  const sourceHeader = rawOrigin || rawReferer;
+
+  if (!sourceHeader || sourceHeader === 'null') {
+    return false;
+  }
+
+  try {
+    const parsedOrigin = new URL(sourceHeader).origin;
+    const allowedOrigins = getAllowedMutationOrigins(req);
+    return allowedOrigins.has(parsedOrigin);
+  } catch {
+    return false;
+  }
 }
 
 export function attachAdminSessionCookie(

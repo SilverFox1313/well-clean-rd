@@ -13,6 +13,7 @@ import type {
 const STORAGE_KEY_BLOCKED_SLOTS = 'wellclean_local_blocked_slots_v1';
 const STORAGE_KEY_BLOCKED_DAYS = 'wellclean_local_holidays_v1';
 const STORAGE_KEY_APPOINTMENTS = 'wellclean_local_appointments_v1';
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 export const AVAILABILITY_UPDATED_EVENT = 'wellclean:availability-updated';
 
@@ -245,6 +246,12 @@ export class SupabaseWithLocalFallbackProvider
         };
 
         if (res.status === 503 && data.fallback) {
+          if (IS_PRODUCTION) {
+            throw new AvailabilityConflictError(
+              'El almacenamiento en Supabase no está disponible en producción.',
+              503
+            );
+          }
           return this.getSnapshotSync();
         }
 
@@ -264,6 +271,12 @@ export class SupabaseWithLocalFallbackProvider
         };
       } catch (err) {
         if (err instanceof AvailabilityConflictError) throw err;
+        if (IS_PRODUCTION) {
+          throw new AvailabilityConflictError(
+            'Error de conexión al consultar la agenda administrativa.',
+            503
+          );
+        }
         return this.getSnapshotSync();
       }
     }
@@ -300,10 +313,17 @@ export class SupabaseWithLocalFallbackProvider
             };
           }
         }
+        if (IS_PRODUCTION) {
+          throw new AvailabilityConflictError(
+            'No se pudo consultar la disponibilidad del servidor.',
+            503
+          );
+        }
         return this.getSnapshotSync();
       }
-    } catch {
-      // Fallback limpio si falla la red o el servidor
+    } catch (err) {
+      if (err instanceof AvailabilityConflictError) throw err;
+      // En desarrollo permite fallback si falla la red o el servidor
     }
 
     if (isSupabaseClientConfigured()) {
@@ -318,8 +338,21 @@ export class SupabaseWithLocalFallbackProvider
           };
         }
       } catch {
+        if (IS_PRODUCTION) {
+          throw new AvailabilityConflictError(
+            'No se pudo consultar la disponibilidad en Supabase.',
+            503
+          );
+        }
         return this.getSnapshotSync();
       }
+    }
+
+    if (IS_PRODUCTION) {
+      throw new AvailabilityConflictError(
+        'No se pudo consultar la disponibilidad del servidor.',
+        503
+      );
     }
 
     return this.getSnapshotSync();
@@ -350,6 +383,12 @@ export class SupabaseWithLocalFallbackProvider
       }
 
       if (res.status === 503 && data.fallback) {
+        if (IS_PRODUCTION && !isSupabaseClientConfigured()) {
+          throw new AvailabilityConflictError(
+            'No se pudo consultar la disponibilidad de la fecha seleccionada.',
+            503
+          );
+        }
         const snap = await this.getSnapshot();
         return {
           blockedDays: snap.blockedDays,
@@ -359,8 +398,15 @@ export class SupabaseWithLocalFallbackProvider
           storageMode: snap.storageMode ?? 'local',
         };
       }
-    } catch {
-      // Fallback limpio si falla la red
+    } catch (err) {
+      if (err instanceof AvailabilityConflictError) throw err;
+    }
+
+    if (IS_PRODUCTION) {
+      throw new AvailabilityConflictError(
+        'Error de conexión al consultar la disponibilidad de la fecha.',
+        503
+      );
     }
 
     const snap = this.getSnapshotSync();
@@ -410,6 +456,12 @@ export class SupabaseWithLocalFallbackProvider
       };
 
       if (res.status === 503 && data.fallback) {
+        if (IS_PRODUCTION) {
+          throw new AvailabilityConflictError(
+            data.error ?? 'Supabase no está disponible en producción.',
+            503
+          );
+        }
         this.toggleLocalSlotBlock(slotId, blocked);
         return;
       }
@@ -423,6 +475,13 @@ export class SupabaseWithLocalFallbackProvider
 
       dispatchAvailabilityUpdated();
       return;
+    }
+
+    if (IS_PRODUCTION) {
+      throw new AvailabilityConflictError(
+        'Acción administrativa no permitida sin sesión autenticada.',
+        401
+      );
     }
 
     this.toggleLocalSlotBlock(slotId, blocked);
@@ -457,6 +516,12 @@ export class SupabaseWithLocalFallbackProvider
       };
 
       if (res.status === 503 && data.fallback) {
+        if (IS_PRODUCTION) {
+          throw new AvailabilityConflictError(
+            data.error ?? 'Supabase no está disponible en producción.',
+            503
+          );
+        }
         this.toggleLocalDayBlock(dateIso, blocked);
         return;
       }
@@ -470,6 +535,13 @@ export class SupabaseWithLocalFallbackProvider
 
       dispatchAvailabilityUpdated();
       return;
+    }
+
+    if (IS_PRODUCTION) {
+      throw new AvailabilityConflictError(
+        'Acción administrativa no permitida sin sesión autenticada.',
+        401
+      );
     }
 
     this.toggleLocalDayBlock(dateIso, blocked);
@@ -509,6 +581,12 @@ export class SupabaseWithLocalFallbackProvider
       };
 
       if (res.status === 503 && data.fallback) {
+        if (IS_PRODUCTION) {
+          throw new AvailabilityConflictError(
+            data.error ?? 'Supabase no está disponible en producción.',
+            503
+          );
+        }
         return this.createLocalAppointment(input);
       }
 
@@ -536,6 +614,12 @@ export class SupabaseWithLocalFallbackProvider
     };
 
     if (res.status === 503 && data.fallback) {
+      if (IS_PRODUCTION) {
+        throw new AvailabilityConflictError(
+          'El sistema de reservas no está disponible temporalmente. Por favor escríbenos por WhatsApp.',
+          503
+        );
+      }
       return this.createLocalAppointment(input);
     }
 
@@ -572,6 +656,12 @@ export class SupabaseWithLocalFallbackProvider
       };
 
       if (res.status === 503 && data.fallback) {
+        if (IS_PRODUCTION) {
+          throw new AvailabilityConflictError(
+            data.error ?? 'Supabase no está disponible en producción.',
+            503
+          );
+        }
         this.updateLocalAppointmentStatus(appointmentId, status);
         return;
       }
@@ -585,6 +675,13 @@ export class SupabaseWithLocalFallbackProvider
 
       dispatchAvailabilityUpdated();
       return;
+    }
+
+    if (IS_PRODUCTION) {
+      throw new AvailabilityConflictError(
+        'Acción administrativa no permitida sin sesión autenticada.',
+        401
+      );
     }
 
     this.updateLocalAppointmentStatus(appointmentId, status);

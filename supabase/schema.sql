@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS public.appointments (
   service_id text NOT NULL CHECK (char_length(service_id) <= 64),
   service_name text NOT NULL CHECK (char_length(service_name) <= 140),
   size_label text NOT NULL CHECK (char_length(size_label) <= 140),
-  quantity integer NOT NULL DEFAULT 1 CHECK (quantity BETWEEN 1 AND 20),
+  quantity integer NOT NULL DEFAULT 1 CHECK (quantity BETWEEN 1 AND 200),
   zone_id text NOT NULL CHECK (char_length(zone_id) <= 64),
   zone_name text NOT NULL CHECK (char_length(zone_name) <= 140),
   sector_or_address text NOT NULL DEFAULT '' CHECK (char_length(sector_or_address) <= 160),
@@ -52,14 +52,26 @@ CREATE TABLE IF NOT EXISTS public.blocked_slots (
 CREATE INDEX IF NOT EXISTS idx_blocked_slots_date_iso
   ON public.blocked_slots (date_iso);
 
--- 4. Row Level Security (RLS)
+-- 4. Almacén compartido de rate limiting (accesible únicamente desde el servidor vía service_role)
+CREATE TABLE IF NOT EXISTS public.rate_limits (
+  bucket_key text PRIMARY KEY CHECK (char_length(bucket_key) <= 128),
+  attempt_count integer NOT NULL DEFAULT 1 CHECK (attempt_count >= 1),
+  reset_at timestamptz NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_rate_limits_reset_at
+  ON public.rate_limits (reset_at);
+
+-- 5. Row Level Security (RLS)
 ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.blocked_days ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.blocked_slots ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rate_limits ENABLE ROW LEVEL SECURITY;
 
--- Ninguna política para `anon` o `authenticated` sobre `appointments`:
--- los datos personales (PII) solo son accesibles desde el servidor usando SUPABASE_SERVICE_ROLE_KEY.
+-- Ninguna política para `anon` o `authenticated` sobre `appointments` ni `rate_limits`:
+-- los datos personales (PII) y buckets de rate limit solo son accesibles desde el servidor usando SUPABASE_SERVICE_ROLE_KEY.
 REVOKE ALL ON TABLE public.appointments FROM anon, authenticated;
+REVOKE ALL ON TABLE public.rate_limits FROM anon, authenticated;
 
 -- Lectura pública controlada únicamente de días y bloques horarios cerrados (sin PII)
 DROP POLICY IF EXISTS "public_read_blocked_days" ON public.blocked_days;
@@ -76,7 +88,7 @@ CREATE POLICY "public_read_blocked_slots"
   TO anon, authenticated
   USING (true);
 
--- 5. Función RPC pública segura que expone únicamente los IDs de horarios ocupados (sin PII)
+-- 6. Función RPC pública segura que expone únicamente los IDs de horarios ocupados (sin PII)
 CREATE OR REPLACE FUNCTION public.get_booked_slot_ids()
 RETURNS TABLE (time_slot_id text)
 LANGUAGE sql
@@ -91,3 +103,50 @@ $$;
 
 REVOKE ALL ON FUNCTION public.get_booked_slot_ids() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_booked_slot_ids() TO anon, authenticated;
+
+-- 7. Función RPC atómica para rate limiting distribuido (solo ejecutable por service_role)
+CREATE OR REPLACE FUNCTION public.consume_rate_limit(
+  p_bucket_key text,
+  p_max_attempts integer,
+  p_window_ms integer
+)
+RETURNS TABLE (allowed boolean, retry_after_seconds integer)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_now timestamptz := clock_timestamp();
+  v_window interval := (GREATEST(1000, p_window_ms) || ' milliseconds')::interval;
+  v_count integer;
+  v_reset_at timestamptz;
+BEGIN
+  DELETE FROM public.rate_limits
+  WHERE reset_at < v_now - interval '1 day';
+
+  INSERT INTO public.rate_limits (bucket_key, attempt_count, reset_at)
+  VALUES (p_bucket_key, 1, v_now + v_window)
+  ON CONFLICT (bucket_key) DO UPDATE
+  SET
+    attempt_count = CASE
+      WHEN public.rate_limits.reset_at <= v_now THEN 1
+      ELSE public.rate_limits.attempt_count + 1
+    END,
+    reset_at = CASE
+      WHEN public.rate_limits.reset_at <= v_now THEN v_now + v_window
+      ELSE public.rate_limits.reset_at
+    END
+  RETURNING public.rate_limits.attempt_count, public.rate_limits.reset_at
+  INTO v_count, v_reset_at;
+
+  IF v_count > GREATEST(1, p_max_attempts) THEN
+    RETURN QUERY SELECT
+      false,
+      GREATEST(1, CEIL(EXTRACT(EPOCH FROM (v_reset_at - v_now)))::integer);
+  ELSE
+    RETURN QUERY SELECT true, 0;
+  END IF;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.consume_rate_limit(text, integer, integer) FROM PUBLIC, anon, authenticated;

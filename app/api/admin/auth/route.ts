@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   attachAdminSessionCookie,
-  checkRateLimit,
+  checkSharedRateLimit,
   clearAdminSessionCookie,
   createSignedToken,
   getClientIp,
   getConfiguredAdminPasscode,
   isAdminRequestAuthenticated,
-  resetRateLimit,
+  isAdminSessionSecretConfigured,
+  resetSharedRateLimit,
   safeEqualStrings,
   verifySameOriginMutation,
 } from '@/lib/admin-auth-server';
@@ -17,11 +18,12 @@ const AUTH_WINDOW_MS = 15 * 60 * 1000; // 15 minutos
 
 export async function GET(req: NextRequest) {
   const envPasscode = getConfiguredAdminPasscode();
+  const configured = envPasscode.length > 0 && isAdminSessionSecretConfigured();
 
   return NextResponse.json(
     {
-      configuredViaEnv: envPasscode.length > 0,
-      authenticated: envPasscode.length > 0 && isAdminRequestAuthenticated(req),
+      configuredViaEnv: configured,
+      authenticated: configured && isAdminRequestAuthenticated(req),
     },
     {
       headers: {
@@ -40,11 +42,11 @@ export async function POST(req: NextRequest) {
   }
 
   const envPasscode = getConfiguredAdminPasscode();
-  if (!envPasscode) {
+  if (!envPasscode || !isAdminSessionSecretConfigured()) {
     return NextResponse.json(
       {
         error:
-          'El acceso administrativo no está configurado en el servidor. Define ADMIN_PASSCODE en las variables de entorno.',
+          'El acceso administrativo no está completamente configurado en el servidor (ADMIN_PASSCODE y ADMIN_SESSION_SECRET).',
       },
       { status: 503 }
     );
@@ -78,7 +80,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const rate = checkRateLimit(
+  const rate = await checkSharedRateLimit(
     rateBucket,
     AUTH_MAX_FAILED_ATTEMPTS,
     AUTH_WINDOW_MS
@@ -112,7 +114,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  resetRateLimit(rateBucket);
+  await resetSharedRateLimit(rateBucket);
+
+  const token = createSignedToken();
+  if (!token) {
+    return NextResponse.json(
+      {
+        error:
+          'No se pudo inicializar la firma de sesión administrativa en el servidor.',
+      },
+      { status: 503 }
+    );
+  }
 
   const res = NextResponse.json(
     {
@@ -125,7 +138,7 @@ export async function POST(req: NextRequest) {
       },
     }
   );
-  attachAdminSessionCookie(res, createSignedToken());
+  attachAdminSessionCookie(res, token);
   return res;
 }
 

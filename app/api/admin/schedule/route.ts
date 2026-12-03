@@ -300,7 +300,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const maxAllowedQty = service.maxQuantity ?? 20;
+    const requestedSizeLabel = sanitizeSingleLine(body.sizeLabel, 140);
+    const matchedSizeOption = service.sizeOptions.find((opt) =>
+      requestedSizeLabel.startsWith(opt.label)
+    );
+    const maxAllowedQty =
+      matchedSizeOption?.maxQuantity ?? service.maxQuantity ?? 20;
     const quantity = Number(body.quantity ?? 1);
     if (
       !Number.isInteger(quantity) ||

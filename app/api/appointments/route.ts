@@ -4,7 +4,7 @@ import {
   COVERAGE_ZONES,
   SERVICES_CATALOG,
 } from '@/data/wellclean-config';
-import { checkRateLimit, getClientIp } from '@/lib/admin-auth-server';
+import { checkSharedRateLimit, getClientIp } from '@/lib/admin-auth-server';
 import {
   calculateQuote,
   formatHour24To12,
@@ -17,6 +17,7 @@ const DATE_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SLOT_ID_RE = /^(\d{4}-\d{2}-\d{2})_(\d{2}):00$/;
 const PHONE_CHARS_RE = /^[+\d\s().-]{7,30}$/;
 const MAX_BOOKING_ADVANCE_DAYS = 60;
+const MAX_UNSLOTTED_REQUESTS_PER_DAY = 25;
 const PUBLIC_BOOKING_MAX_REQUESTS = 15;
 const PUBLIC_BOOKING_WINDOW_MS = 10 * 60 * 1000; // 10 minutos
 
@@ -41,6 +42,14 @@ function isValidOptionalPhone(phone: string): boolean {
   if (!PHONE_CHARS_RE.test(phone)) return false;
   const digits = phone.replace(/\D/g, '');
   return digits.length >= 7 && digits.length <= 15;
+}
+
+function normalizeComparablePhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('1')) {
+    return digits.slice(1);
+  }
+  return digits;
 }
 
 function isValidCalendarDate(dateIso: string): {
@@ -120,12 +129,19 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const daysQuery = admin.from('blocked_days').select('date_iso');
+  const sdToday = getSantoDomingoNowParts();
+  const minDateIso = sdToday.dateIso;
+  const maxDateIso = addDaysIso(sdToday.dateIso, MAX_BOOKING_ADVANCE_DAYS);
+
+  const daysBaseQuery = admin.from('blocked_days').select('date_iso');
+  const daysQuery = dateFilter
+    ? daysBaseQuery.eq('date_iso', dateFilter)
+    : daysBaseQuery.gte('date_iso', minDateIso).lte('date_iso', maxDateIso);
 
   const slotsBaseQuery = admin.from('blocked_slots').select('slot_id');
   const slotsQuery = dateFilter
     ? slotsBaseQuery.eq('date_iso', dateFilter)
-    : slotsBaseQuery;
+    : slotsBaseQuery.gte('date_iso', minDateIso).lte('date_iso', maxDateIso);
 
   const apptsBaseQuery = admin
     .from('appointments')
@@ -134,7 +150,7 @@ export async function GET(req: NextRequest) {
     .not('time_slot_id', 'is', null);
   const apptsQuery = dateFilter
     ? apptsBaseQuery.eq('date_iso', dateFilter)
-    : apptsBaseQuery;
+    : apptsBaseQuery.gte('date_iso', minDateIso).lte('date_iso', maxDateIso);
 
   const [daysRes, slotsRes, apptsRes] = await Promise.all([
     daysQuery,
@@ -197,7 +213,7 @@ export async function POST(req: NextRequest) {
   }
 
   const ip = getClientIp(req);
-  const rate = checkRateLimit(
+  const rate = await checkSharedRateLimit(
     `public_booking:${ip}`,
     PUBLIC_BOOKING_MAX_REQUESTS,
     PUBLIC_BOOKING_WINDOW_MS
@@ -384,6 +400,20 @@ export async function POST(req: NextRequest) {
 
     timeSlotId = rawSlotId;
     timeLabel = formatHour24To12(hour);
+  } else {
+    // Sin horario específico: el día aún debe tener margen >= 12h antes de su último bloque operativo
+    const isSaturday = weekday === 6;
+    const latestSlotHour24 = isSaturday ? '12:00' : '17:00';
+    const latestDaySlotTs = Date.parse(`${dateIso}T${latestSlotHour24}:00-04:00`);
+    const minAdvanceMs = BUSINESS_INFO.schedule.minAdvanceHours * 60 * 60 * 1000;
+    if (Number.isNaN(latestDaySlotTs) || latestDaySlotTs < Date.now() + minAdvanceMs) {
+      return NextResponse.json(
+        {
+          error: `Las solicitudes requieren al menos ${BUSINESS_INFO.schedule.minAdvanceHours} horas de anticipación dentro del horario laboral. Selecciona otra fecha.`,
+        },
+        { status: 400 }
+      );
+    }
   }
 
   // Verificar si el día o el slot están bloqueados manualmente en Supabase
@@ -449,6 +479,60 @@ export async function POST(req: NextRequest) {
           code: 'SLOT_ALREADY_BOOKED',
           error:
             'Este horario acaba de ser reservado por otro cliente. Selecciona otro bloque disponible.',
+        },
+        { status: 409 }
+      );
+    }
+  } else {
+    // Control anti-duplicados y saturación para solicitudes sin bloque horario fijo (timeSlotId: null)
+    const existingUnslottedRes = await admin
+      .from('appointments')
+      .select('id, client_phone, client_name, service_id')
+      .eq('date_iso', dateIso)
+      .is('time_slot_id', null)
+      .neq('status', 'cancelada')
+      .limit(MAX_UNSLOTTED_REQUESTS_PER_DAY);
+
+    if (existingUnslottedRes.error) {
+      return NextResponse.json(
+        { error: 'No se pudo validar solicitudes previas para esa fecha.' },
+        { status: 500 }
+      );
+    }
+
+    const existingUnslotted = existingUnslottedRes.data ?? [];
+    if (existingUnslotted.length >= MAX_UNSLOTTED_REQUESTS_PER_DAY) {
+      return NextResponse.json(
+        {
+          code: 'DAY_CAPACITY_REACHED',
+          error:
+            'Se alcanzó el máximo de solicitudes sin horario fijo para esta fecha. Elige otro día o escríbenos por WhatsApp.',
+        },
+        { status: 409 }
+      );
+    }
+
+    const normalizedIncomingPhone = normalizeComparablePhone(clientPhone);
+    const normalizedIncomingName = clientName.toLowerCase();
+
+    const hasDuplicate = existingUnslotted.some((row) => {
+      if (normalizedIncomingPhone.length >= 7) {
+        const rowPhone = normalizeComparablePhone(String(row.client_phone ?? ''));
+        return rowPhone.length >= 7 && rowPhone === normalizedIncomingPhone;
+      }
+      return (
+        String(row.client_name ?? '').trim().toLowerCase() ===
+          normalizedIncomingName &&
+        String(row.service_id ?? '') === service.id
+      );
+    });
+
+    if (hasDuplicate) {
+      return NextResponse.json(
+        {
+          code: 'DUPLICATE_PENDING_REQUEST',
+          error:
+            'Ya existe una solicitud activa registrada para esa fecha con esos datos. Contáctanos por WhatsApp para actualizarla.',
         },
         { status: 409 }
       );
