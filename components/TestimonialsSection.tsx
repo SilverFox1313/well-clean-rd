@@ -386,37 +386,131 @@ export default function TestimonialsSection() {
       className="border-b border-slate-200 bg-slate-50 py-12 sm:py-16 md:py-20 dark:border-slate-800/80 dark:bg-[#06090c]"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-2xl">
-            <p className="text-xs sm:text-sm font-medium text-[#0D77A8] dark:text-[#08AFEB]">
-              Testimonios de Clientes
-            </p>
-            <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 text-balance">
-              Lo que opinan quienes ya confiaron en Well Clean RD.
-            </h2>
-            <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-400">
-              Reseñas reales de nuestros clientes en Santo Domingo. Cada comentario
-              pasa por verificación antes de publicarse.
-            </p>
-          </div>
-
-          {!tableUninitialized && (
-            <div data-faq-avoid="true" className="shrink-0">
-              <button
-                type="button"
-                onClick={openModal}
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
-              >
-                <MessageSquarePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Dejar un testimonio</span>
-              </button>
-            </div>
-          )}
+        <div className="max-w-2xl">
+          <p className="text-xs sm:text-sm font-medium text-[#0D77A8] dark:text-[#08AFEB]">
+            Testimonios de Clientes
+          </p>
+          <h2 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 text-balance">
+            Lo que opinan quienes ya confiaron en Well Clean RD.
+          </h2>
+          <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-400">
+            Reseñas reales de nuestros clientes en Santo Domingo. Cada comentario
+            pasa por verificación antes de publicarse.
+          </p>
         </div>
+
+        {/* 1. Bloque superior: promedio de estrellas */}
+        {!loading && !loadError && averageNumeric !== null && averageRating && (
+          <div className="mt-5">
+            <div
+              className="inline-flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2 dark:border-slate-800 dark:bg-[#0e151b]"
+              aria-label={`Calificación promedio de ${averageRating} sobre 5 basada en ${testimonials.length} ${
+                testimonials.length === 1
+                  ? 'reseña verificada'
+                  : 'reseñas verificadas'
+              }`}
+            >
+              <div className="flex items-center gap-1.5">
+                <span className="font-display text-xl font-bold tabular-nums tracking-tight text-slate-900 dark:text-slate-100">
+                  {averageRating}
+                </span>
+                <Star
+                  className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400"
+                  aria-hidden="true"
+                />
+              </div>
+
+              <span
+                className="h-5 w-px bg-slate-200 dark:bg-slate-800"
+                aria-hidden="true"
+              />
+
+              <div className="flex flex-col">
+                <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-0.5" aria-hidden="true">
+                    {[1, 2, 3, 4, 5].map((starPos) => {
+                      const widthClass = getStarFillWidthClass(
+                        averageNumeric,
+                        starPos
+                      );
+                      return (
+                        <span
+                          key={starPos}
+                          className="relative inline-block h-3 w-3 shrink-0"
+                        >
+                          <Star className="h-3 w-3 text-slate-300 dark:text-slate-700" />
+                          {widthClass !== 'w-0' && (
+                            <span
+                              className={`absolute inset-y-0 left-0 overflow-hidden ${widthClass}`}
+                            >
+                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    Calificación promedio
+                  </span>
+                </div>
+                <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                  Basado en {testimonials.length}{' '}
+                  {testimonials.length === 1
+                    ? 'reseña verificada'
+                    : 'reseñas verificadas'}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 2. Fila de acciones: Dejar un testimonio (izquierda) + flechas del carrusel (derecha) */}
+        {(!tableUninitialized || (!loading && !loadError && testimonials.length > 1)) && (
+          <div className="mt-4 flex items-center justify-between gap-3">
+            {!tableUninitialized ? (
+              <div data-faq-avoid="true" className="shrink-0">
+                <button
+                  type="button"
+                  onClick={openModal}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-3.5 sm:px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
+                >
+                  <MessageSquarePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Dejar un testimonio</span>
+                </button>
+              </div>
+            ) : (
+              <div />
+            )}
+
+            {!loading && !loadError && testimonials.length > 1 && (
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => scrollCarousel(-1)}
+                  disabled={!canScrollLeft}
+                  aria-label="Testimonios anteriores"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-[#159DD7] hover:text-[#0D77A8] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB] dark:hover:text-[#08AFEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
+                >
+                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollCarousel(1)}
+                  disabled={!canScrollRight}
+                  aria-label="Siguientes testimonios"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-[#159DD7] hover:text-[#0D77A8] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB] dark:hover:text-[#08AFEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
+                >
+                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Estado de carga */}
         {loading ? (
-          <div className="mt-6 flex gap-4 overflow-hidden pb-2">
+          <div className="mt-5 flex gap-4 overflow-hidden pb-2">
             {Array.from({ length: 3 }).map((_, idx) => (
               <div
                 key={idx}
@@ -428,7 +522,7 @@ export default function TestimonialsSection() {
         ) : loadError ? (
           <div
             role="alert"
-            className="mt-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-rose-300 bg-rose-50 p-6 sm:flex-row sm:items-center dark:border-rose-500/35 dark:bg-rose-950/30"
+            className="mt-5 flex flex-col items-start justify-between gap-4 rounded-2xl border border-rose-300 bg-rose-50 p-6 sm:flex-row sm:items-center dark:border-rose-500/35 dark:bg-rose-950/30"
           >
             <p className="text-sm text-rose-800 dark:text-rose-200">
               {loadError}
@@ -442,7 +536,7 @@ export default function TestimonialsSection() {
             </button>
           </div>
         ) : testimonials.length === 0 ? (
-          <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#0e151b]">
+          <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#0e151b]">
             <p className="font-display text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100">
               Aún no hay reseñas publicadas
             </p>
@@ -469,106 +563,16 @@ export default function TestimonialsSection() {
             )}
           </div>
         ) : (
-          <div className="mt-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {averageNumeric !== null && averageRating && (
-                <div
-                  className="inline-flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2 dark:border-slate-800 dark:bg-[#0e151b]"
-                  aria-label={`Calificación promedio de ${averageRating} sobre 5 basada en ${testimonials.length} ${
-                    testimonials.length === 1
-                      ? 'reseña verificada'
-                      : 'reseñas verificadas'
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-display text-xl font-bold tabular-nums tracking-tight text-slate-900 dark:text-slate-100">
-                      {averageRating}
-                    </span>
-                    <Star
-                      className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400"
-                      aria-hidden="true"
-                    />
-                  </div>
-
-                  <span
-                    className="h-5 w-px bg-slate-200 dark:bg-slate-800"
-                    aria-hidden="true"
-                  />
-
-                  <div className="flex flex-col">
-                    <div className="flex items-center gap-1.5">
-                      <div className="flex items-center gap-0.5" aria-hidden="true">
-                        {[1, 2, 3, 4, 5].map((starPos) => {
-                          const widthClass = getStarFillWidthClass(
-                            averageNumeric,
-                            starPos
-                          );
-                          return (
-                            <span
-                              key={starPos}
-                              className="relative inline-block h-3 w-3 shrink-0"
-                            >
-                              <Star className="h-3 w-3 text-slate-300 dark:text-slate-700" />
-                              {widthClass !== 'w-0' && (
-                                <span
-                                  className={`absolute inset-y-0 left-0 overflow-hidden ${widthClass}`}
-                                >
-                                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                                </span>
-                              )}
-                            </span>
-                          );
-                        })}
-                      </div>
-                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                        Calificación promedio
-                      </span>
-                    </div>
-                    <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
-                      Basado en {testimonials.length}{' '}
-                      {testimonials.length === 1
-                        ? 'reseña verificada'
-                        : 'reseñas verificadas'}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {testimonials.length > 1 && (
-                <div className="ml-auto flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => scrollCarousel(-1)}
-                    disabled={!canScrollLeft}
-                    aria-label="Testimonios anteriores"
-                    className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-[#159DD7] hover:text-[#0D77A8] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB] dark:hover:text-[#08AFEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
-                  >
-                    <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scrollCarousel(1)}
-                    disabled={!canScrollRight}
-                    aria-label="Siguientes testimonios"
-                    className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-[#159DD7] hover:text-[#0D77A8] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB] dark:hover:text-[#08AFEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
-                  >
-                    <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div
-              ref={carouselRef}
-              onScroll={updateScrollButtons}
-              role="region"
-              aria-label="Carrusel de reseñas de clientes"
-              className="scrollbar-none mt-4 flex items-start gap-4 overflow-x-auto snap-x snap-mandatory pb-2 motion-safe:scroll-smooth"
-            >
-              {testimonials.map((item) => (
-                <TestimonialCard key={item.id} item={item} />
-              ))}
-            </div>
+          <div
+            ref={carouselRef}
+            onScroll={updateScrollButtons}
+            role="region"
+            aria-label="Carrusel de reseñas de clientes"
+            className="scrollbar-none mt-4 flex items-start gap-4 overflow-x-auto snap-x snap-mandatory pb-2 motion-safe:scroll-smooth"
+          >
+            {testimonials.map((item) => (
+              <TestimonialCard key={item.id} item={item} />
+            ))}
           </div>
         )}
       </div>
