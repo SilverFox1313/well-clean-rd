@@ -26,11 +26,17 @@ function formatTestimonialDate(isoString: string): string {
   try {
     const dt = new Date(isoString);
     if (Number.isNaN(dt.getTime())) return '';
-    return new Intl.DateTimeFormat('es-DO', {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'America/Santo_Domingo',
       day: '2-digit',
-      month: 'short',
+      month: '2-digit',
       year: 'numeric',
-    }).format(dt);
+    }).formatToParts(dt);
+    const day = parts.find((p) => p.type === 'day')?.value;
+    const month = parts.find((p) => p.type === 'month')?.value;
+    const year = parts.find((p) => p.type === 'year')?.value;
+    if (!day || !month || !year) return '';
+    return `${day}/${month}/${year}`;
   } catch {
     return '';
   }
