@@ -45,11 +45,47 @@ function getStarFillWidthClass(average: number, starPosition: number): string {
   return 'w-0';
 }
 
+const AVATAR_BG_PALETTE = [
+  'bg-[#0E7DB0]',
+  'bg-indigo-600',
+  'bg-purple-600',
+  'bg-fuchsia-700',
+  'bg-emerald-700',
+  'bg-amber-700',
+  'bg-rose-600',
+  'bg-teal-700',
+] as const;
+
+function getClientInitial(name: string): string {
+  const firstToken = name.trim().split(/\s+/)[0] ?? '';
+  const alnumMatch = firstToken.match(/[\p{L}\p{N}]/u);
+  if (alnumMatch?.[0]) {
+    return alnumMatch[0].toLocaleUpperCase('es-DO');
+  }
+  const fallbackChar = Array.from(name.trim())[0];
+  return fallbackChar ? fallbackChar.toLocaleUpperCase('es-DO') : 'W';
+}
+
+function getAvatarColorClass(seed: string): string {
+  const input = seed.trim().toLowerCase() || 'wellclean';
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const index = (hash >>> 0) % AVATAR_BG_PALETTE.length;
+  return AVATAR_BG_PALETTE[index];
+}
+
 function TestimonialCard({ item }: { item: TestimonialRecord }) {
   const [expanded, setExpanded] = useState(false);
   const [isOverflowing, setIsOverflowing] = useState(false);
   const commentRef = useRef<HTMLParagraphElement | null>(null);
   const dateText = formatTestimonialDate(item.createdAt);
+  const clientInitial = getClientInitial(item.clientName);
+  const avatarColorClass = getAvatarColorClass(
+    `${item.id}:${item.clientName.trim().toLowerCase()}`
+  );
 
   useEffect(() => {
     const el = commentRef.current;
@@ -71,28 +107,26 @@ function TestimonialCard({ item }: { item: TestimonialRecord }) {
 
   return (
     <article className="flex w-full shrink-0 snap-start flex-col rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-[#159DD7]/55 dark:border-slate-800 dark:bg-[#0e151b] dark:hover:border-[#08AFEB]/50 sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)]">
-      <div className="flex items-center justify-between gap-3">
-        <div
-          className="flex items-center gap-1"
-          aria-label={`Calificación: ${item.rating} de 5 estrellas`}
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className={`mt-0.5 flex h-10 w-10 shrink-0 select-none items-center justify-center rounded-full font-display text-sm font-bold text-white ring-1 ring-black/5 dark:ring-white/10 ${avatarColorClass}`}
         >
-          {[1, 2, 3, 4, 5].map((star) => (
-            <Star
-              key={star}
-              className={`h-4 w-4 ${
-                star <= item.rating
-                  ? 'fill-amber-400 text-amber-400'
-                  : 'text-slate-300 dark:text-slate-700'
-              }`}
-              aria-hidden="true"
-            />
-          ))}
+          {clientInitial}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col text-left">
+          <p className="truncate font-display text-sm font-bold leading-snug text-slate-900 dark:text-slate-100">
+            {item.clientName}
+          </p>
+          <p className="mt-0.5 truncate text-xs font-medium leading-snug text-[#0D77A8] dark:text-[#08AFEB]">
+            {item.service}
+          </p>
+          {dateText && (
+            <p className="mt-0.5 text-xs leading-snug tabular-nums text-slate-500 dark:text-slate-400">
+              {dateText}
+            </p>
+          )}
         </div>
-        {dateText && (
-          <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-            {dateText}
-          </span>
-        )}
       </div>
 
       <p
@@ -101,7 +135,7 @@ function TestimonialCard({ item }: { item: TestimonialRecord }) {
           expanded ? '' : 'line-clamp-4'
         }`}
       >
-        &ldquo;{item.comment}&rdquo;
+        {item.comment}
       </p>
 
       {showToggle && (
@@ -117,13 +151,21 @@ function TestimonialCard({ item }: { item: TestimonialRecord }) {
         </div>
       )}
 
-      <div className="mt-4 border-t border-slate-200/80 pt-3 dark:border-slate-800">
-        <p className="truncate font-display text-sm font-bold text-slate-900 dark:text-slate-100">
-          {item.clientName}
-        </p>
-        <p className="mt-0.5 truncate text-xs font-medium text-[#0D77A8] dark:text-[#08AFEB]">
-          {item.service}
-        </p>
+      <div
+        className="mt-3.5 flex items-center gap-1"
+        aria-label={`Calificación: ${item.rating} de 5 estrellas`}
+      >
+        {[1, 2, 3, 4, 5].map((star) => (
+          <Star
+            key={star}
+            className={`h-4 w-4 ${
+              star <= item.rating
+                ? 'fill-amber-400 text-amber-400'
+                : 'text-slate-300 dark:text-slate-700'
+            }`}
+            aria-hidden="true"
+          />
+        ))}
       </div>
     </article>
   );
