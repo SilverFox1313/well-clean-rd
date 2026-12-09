@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { isIP } from 'node:net';
 import type { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 
@@ -9,7 +10,7 @@ const CANONICAL_PRODUCTION_ORIGINS = [
   'https://somoswellcleanrd.com',
 ];
 const SAFE_DEPLOYMENT_HOST_RE =
-  /^(www\.)?somoswellcleanrd\.com$|^[a-z0-9-]+\.run\.app$|^[a-z0-9-]+\.vercel\.app$/i;
+  /^(www\.)?somoswellcleanrd\.com$|^ais-(dev|pre)-[a-z0-9-]+\.[a-z0-9-]+\.run\.app$/i;
 
 interface RateLimitBucket {
   count: number;
@@ -28,44 +29,91 @@ function getRateLimitStore(): Map<string, RateLimitBucket> {
   return globalAuthStore.__wellcleanRateLimits;
 }
 
-function sanitizeIpCandidate(raw?: string | null): string | null {
+function normalizeValidatedIp(raw?: string | null): string | null {
   if (!raw) return null;
   const cleaned = raw.trim().slice(0, 64);
-  if (!cleaned || !/^[0-9a-fA-F:.,\s]+$/.test(cleaned)) return null;
-  return cleaned;
+  if (!cleaned || /[\s,]/.test(cleaned)) return null;
+
+  if (cleaned.toLowerCase().startsWith('::ffff:')) {
+    const mappedV4 = cleaned.slice(7);
+    if (isIP(mappedV4) === 4) {
+      return mappedV4;
+    }
+  }
+
+  return isIP(cleaned) !== 0 ? cleaned : null;
+}
+
+function normalizeIpForRateLimit(ip: string): string {
+  if (isIP(ip) !== 6) return ip;
+
+  const zoneIndex = ip.indexOf('%');
+  const bare = zoneIndex >= 0 ? ip.slice(0, zoneIndex) : ip;
+  const [leftRaw, rightRaw] = bare.split('::');
+  const leftParts = leftRaw ? leftRaw.split(':').filter(Boolean) : [];
+  const rightParts = rightRaw ? rightRaw.split(':').filter(Boolean) : [];
+  const missing = Math.max(0, 8 - (leftParts.length + rightParts.length));
+  const groups = [
+    ...leftParts,
+    ...Array.from({ length: missing }, () => '0'),
+    ...rightParts,
+  ]
+    .slice(0, 8)
+    .map((g) => g.padStart(4, '0').toLowerCase());
+
+  if (groups.length < 4) return ip.toLowerCase();
+  return `${groups.slice(0, 4).join(':')}::/64`;
 }
 
 /**
- * Prioriza cabeceras de borde confiables de la plataforma y, si solo existe
- * `x-forwarded-for`, toma el último salto agregado por el proxy en vez del primero
- * (que puede venir falsificado desde el cliente).
+ * Obtiene la IP del cliente validada estrictamente con `node:net` (`isIP`),
+ * confiando únicamente en las cabeceras propias del entorno de despliegue activo
+ * para evitar evasión mediante cabeceras falsificadas por el cliente.
  */
 export function getClientIp(req: NextRequest): string {
-  const vercelForwarded = sanitizeIpCandidate(
-    req.headers.get('x-vercel-forwarded-for')?.split(',')[0]
+  const runtimeIp = normalizeValidatedIp(
+    (req as NextRequest & { ip?: string }).ip
   );
-  if (vercelForwarded) return vercelForwarded;
+  if (runtimeIp) return normalizeIpForRateLimit(runtimeIp);
 
-  const cfIp = sanitizeIpCandidate(req.headers.get('cf-connecting-ip'));
-  if (cfIp) return cfIp;
+  const isVercel =
+    process.env.VERCEL === '1' || Boolean(process.env.VERCEL_URL?.trim());
+  const trustedProxy = (process.env.TRUSTED_PROXY_PROVIDER ?? '')
+    .trim()
+    .toLowerCase();
+  const isCloudflare =
+    trustedProxy === 'cloudflare' || process.env.CF_PAGES === '1';
+  const isFly =
+    trustedProxy === 'fly' || Boolean(process.env.FLY_APP_NAME?.trim());
 
-  const flyIp = sanitizeIpCandidate(req.headers.get('fly-client-ip'));
-  if (flyIp) return flyIp;
+  if (isVercel) {
+    const vercelForwarded = normalizeValidatedIp(
+      req.headers.get('x-vercel-forwarded-for')?.split(',')[0]
+    );
+    if (vercelForwarded) return normalizeIpForRateLimit(vercelForwarded);
 
-  const trueClientIp = sanitizeIpCandidate(req.headers.get('true-client-ip'));
-  if (trueClientIp) return trueClientIp;
+    const realIp = normalizeValidatedIp(req.headers.get('x-real-ip'));
+    if (realIp) return normalizeIpForRateLimit(realIp);
+  }
 
-  const realIp = sanitizeIpCandidate(req.headers.get('x-real-ip'));
-  if (realIp) return realIp;
+  if (isCloudflare) {
+    const cfIp = normalizeValidatedIp(req.headers.get('cf-connecting-ip'));
+    if (cfIp) return normalizeIpForRateLimit(cfIp);
+  }
+
+  if (isFly) {
+    const flyIp = normalizeValidatedIp(req.headers.get('fly-client-ip'));
+    if (flyIp) return normalizeIpForRateLimit(flyIp);
+  }
 
   const forwarded = req.headers.get('x-forwarded-for');
   if (forwarded) {
     const parts = forwarded
       .split(',')
-      .map((part) => sanitizeIpCandidate(part))
+      .map((part) => normalizeValidatedIp(part))
       .filter((part): part is string => Boolean(part));
     if (parts.length > 0) {
-      return parts[parts.length - 1];
+      return normalizeIpForRateLimit(parts[parts.length - 1]);
     }
   }
 
@@ -144,6 +192,11 @@ export async function checkSharedRateLimit(
             retryAfterSeconds: allowed ? 0 : Math.max(1, Math.ceil(retryRaw)),
           };
         }
+      } else if (process.env.NODE_ENV === 'production') {
+        console.warn(
+          '[rate-limit] Fallback a memoria por error en RPC:',
+          error.code ?? 'unknown'
+        );
       }
     } catch {
       // Fallback limpio al limitador en memoria si el RPC aún no está desplegado

@@ -5,11 +5,13 @@ import {
   verifySameOriginMutation,
 } from '@/lib/admin-auth-server';
 import { formatHour24To12 } from '@/lib/quote-logic';
+import { sanitizeMultiline, sanitizeSingleLine } from '@/lib/sanitize';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import type {
   AppointmentRecord,
   AppointmentSource,
   AppointmentStatus,
+  CarpetWashMode,
 } from '@/types/wellclean';
 
 const DATE_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -29,22 +31,6 @@ const VALID_SOURCES: AppointmentSource[] = [
   'instagram',
   'otro',
 ];
-
-function sanitizeSingleLine(value: unknown, maxLen: number): string {
-  if (typeof value !== 'string') return '';
-  return value
-    .replace(/[\u0000-\u001F\u007F]+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
-}
-
-function sanitizeMultiline(value: unknown, maxLen: number): string {
-  if (typeof value !== 'string') return '';
-  return value
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
-}
 
 function isValidOptionalPhone(phone: string): boolean {
   if (!phone) return true;
@@ -300,10 +286,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const requestedSizeId = sanitizeSingleLine(body.sizeOptionId, 64);
     const requestedSizeLabel = sanitizeSingleLine(body.sizeLabel, 140);
-    const matchedSizeOption = service.sizeOptions.find((opt) =>
-      requestedSizeLabel.startsWith(opt.label)
-    );
+    let matchedSizeOption = requestedSizeId
+      ? service.sizeOptions.find((opt) => opt.id === requestedSizeId)
+      : undefined;
+
+    if (requestedSizeId && !matchedSizeOption) {
+      return NextResponse.json(
+        { error: 'La modalidad o tamaño seleccionado no corresponde al servicio.' },
+        { status: 400 }
+      );
+    }
+
+    if (!matchedSizeOption && requestedSizeLabel) {
+      matchedSizeOption = service.sizeOptions.find(
+        (opt) =>
+          requestedSizeLabel === opt.label ||
+          requestedSizeLabel.startsWith(`${opt.label} (`)
+      );
+    }
+
     const maxAllowedQty =
       matchedSizeOption?.maxQuantity ?? service.maxQuantity ?? 20;
     const quantity = Number(body.quantity ?? 1);
@@ -314,6 +317,30 @@ export async function POST(req: NextRequest) {
     ) {
       return NextResponse.json(
         { error: `Cantidad inválida (1–${maxAllowedQty}).` },
+        { status: 400 }
+      );
+    }
+
+    const hasCarpetModeField =
+      body.carpetMode !== undefined &&
+      body.carpetMode !== null &&
+      body.carpetMode !== '';
+    const rawCarpetMode = sanitizeSingleLine(body.carpetMode, 32);
+    let carpetMode: CarpetWashMode | undefined;
+    if (service.supportsCarpetMode && hasCarpetModeField) {
+      if (
+        rawCarpetMode !== 'profundo_retiro' &&
+        rawCarpetMode !== 'mantenimiento_en_sitio'
+      ) {
+        return NextResponse.json(
+          { error: 'Modalidad de alfombra inválida.' },
+          { status: 400 }
+        );
+      }
+      carpetMode = rawCarpetMode;
+    } else if (!service.supportsCarpetMode && hasCarpetModeField) {
+      return NextResponse.json(
+        { error: 'La modalidad de alfombra no aplica para este servicio.' },
         { status: 400 }
       );
     }
@@ -415,6 +442,18 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const baseSizeLabel =
+      matchedSizeOption?.label ??
+      (requestedSizeLabel || service.sizeOptions[0].label);
+    const registeredSizeLabel =
+      service.supportsCarpetMode && carpetMode
+        ? `${baseSizeLabel} (${
+            carpetMode === 'profundo_retiro'
+              ? 'Profundo con retiro'
+              : 'Mantenimiento en sitio'
+          })`
+        : requestedSizeLabel || baseSizeLabel;
+
     const insertRes = await admin
       .from('appointments')
       .insert({
@@ -422,8 +461,7 @@ export async function POST(req: NextRequest) {
         client_phone: clientPhone,
         service_id: service.id,
         service_name: service.name,
-        size_label:
-          sanitizeSingleLine(body.sizeLabel, 140) || service.sizeOptions[0].label,
+        size_label: registeredSizeLabel,
         quantity,
         zone_id: zone.id,
         zone_name: zone.name,

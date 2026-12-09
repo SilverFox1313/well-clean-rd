@@ -1,26 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { SERVICES_CATALOG } from '@/data/wellclean-config';
 import { checkSharedRateLimit, getClientIp } from '@/lib/admin-auth-server';
+import { sanitizeMultiline, sanitizeSingleLine } from '@/lib/sanitize';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import type { TestimonialRecord, TestimonialStatus } from '@/types/wellclean';
 
 const PUBLIC_TESTIMONIAL_MAX_REQUESTS = 5;
 const PUBLIC_TESTIMONIAL_WINDOW_MS = 15 * 60 * 1000; // 15 minutos
-
-function sanitizeSingleLine(value: unknown, maxLen: number): string {
-  if (typeof value !== 'string') return '';
-  return value
-    .replace(/[\u0000-\u001F\u007F]+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
-}
-
-function sanitizeMultiline(value: unknown, maxLen: number): string {
-  if (typeof value !== 'string') return '';
-  return value
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
-}
+const HAS_ALNUM_RE = /[\p{L}\p{N}]/u;
+const ALLOWED_TESTIMONIAL_SERVICES = new Set<string>([
+  ...SERVICES_CATALOG.map((service) => service.name),
+  'Otro servicio de limpieza',
+]);
 
 function mapRowToTestimonial(
   row: Record<string, unknown>
@@ -104,6 +95,7 @@ export async function GET() {
         mapRowToTestimonial(row as Record<string, unknown>)
       ),
       storageMode: 'supabase',
+      tableUninitialized: false,
     },
     {
       headers: {
@@ -157,7 +149,7 @@ export async function POST(req: NextRequest) {
   }
 
   const clientName = sanitizeSingleLine(body.clientName, 80);
-  if (clientName.length < 2) {
+  if (Array.from(clientName).length < 2 || !HAS_ALNUM_RE.test(clientName)) {
     return NextResponse.json(
       { error: 'Ingresa tu nombre (mínimo 2 caracteres).' },
       { status: 400 }
@@ -165,9 +157,9 @@ export async function POST(req: NextRequest) {
   }
 
   const service = sanitizeSingleLine(body.service, 140);
-  if (service.length < 2) {
+  if (!ALLOWED_TESTIMONIAL_SERVICES.has(service)) {
     return NextResponse.json(
-      { error: 'Selecciona o indica el servicio contratado.' },
+      { error: 'Selecciona un servicio válido del catálogo.' },
       { status: 400 }
     );
   }
@@ -181,7 +173,7 @@ export async function POST(req: NextRequest) {
   }
 
   const comment = sanitizeMultiline(body.comment, 600);
-  if (comment.length < 10) {
+  if (Array.from(comment).length < 10 || !HAS_ALNUM_RE.test(comment)) {
     return NextResponse.json(
       { error: 'Cuéntanos un poco más de tu experiencia (mínimo 10 caracteres).' },
       { status: 400 }
@@ -202,6 +194,16 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (insertRes.error) {
+    if (isMissingTestimonialsTableError(insertRes.error)) {
+      return NextResponse.json(
+        {
+          error:
+            'El envío de testimonios aún no está disponible porque el almacenamiento no ha sido inicializado.',
+        },
+        { status: 503 }
+      );
+    }
+
     return NextResponse.json(
       { error: 'No se pudo registrar tu testimonio en este momento.' },
       { status: 500 }

@@ -1,3 +1,4 @@
+import { safeParseJson } from '@/lib/sanitize';
 import {
   getSupabasePublicClient,
   isSupabaseClientConfigured,
@@ -66,9 +67,10 @@ function isMissingTestimonialsTableError(
   );
 }
 
-async function fetchPublicApprovedFromSupabase(): Promise<
-  TestimonialRecord[] | null
-> {
+async function fetchPublicApprovedFromSupabase(): Promise<{
+  testimonials: TestimonialRecord[];
+  tableUninitialized: boolean;
+} | null> {
   const client = getSupabasePublicClient();
   if (!client) return null;
 
@@ -81,59 +83,79 @@ async function fetchPublicApprovedFromSupabase(): Promise<
 
   if (res.error) {
     if (isMissingTestimonialsTableError(res.error)) {
-      return [];
+      return { testimonials: [], tableUninitialized: true };
     }
-    throw new TestimonialServiceError(res.error.message, 500);
+    throw new TestimonialServiceError(
+      'No se pudieron cargar los testimonios en este momento.',
+      500
+    );
   }
 
-  return (res.data ?? []).map((row) => ({
-    id: String(row.id ?? ''),
-    createdAt: String(row.created_at ?? new Date().toISOString()),
-    clientName: String(row.client_name ?? ''),
-    service: String(row.service ?? ''),
-    rating: Math.max(1, Math.min(5, Math.round(Number(row.rating ?? 5)))),
-    comment: String(row.comment ?? ''),
-    status: 'approved' as const,
-  }));
+  return {
+    testimonials: (res.data ?? []).map((row) => ({
+      id: String(row.id ?? ''),
+      createdAt: String(row.created_at ?? new Date().toISOString()),
+      clientName: String(row.client_name ?? ''),
+      service: String(row.service ?? ''),
+      rating: Math.max(1, Math.min(5, Math.round(Number(row.rating ?? 5)))),
+      comment: String(row.comment ?? ''),
+      status: 'approved' as const,
+    })),
+    tableUninitialized: false,
+  };
 }
 
 export async function getPublicApprovedTestimonials(): Promise<{
   testimonials: TestimonialRecord[];
   storageMode: 'supabase' | 'local';
+  tableUninitialized?: boolean;
 }> {
   try {
     const res = await fetch('/api/testimonials', { cache: 'no-store' });
-    const data = (await res.json()) as {
+    const data = await safeParseJson<{
       testimonials?: TestimonialRecord[];
+      tableUninitialized?: boolean;
       fallback?: boolean;
       error?: string;
-    };
+    }>(res);
 
-    if (res.ok) {
+    if (res.ok && data) {
       return {
         testimonials: data.testimonials ?? [],
         storageMode: 'supabase',
+        tableUninitialized: Boolean(data.tableUninitialized),
       };
     }
 
-    if (res.status === 503 && data.fallback) {
+    if (res.status === 503 && data?.fallback) {
       if (isSupabaseClientConfigured()) {
         const direct = await fetchPublicApprovedFromSupabase();
         if (direct) {
-          return { testimonials: direct, storageMode: 'supabase' };
+          return {
+            testimonials: direct.testimonials,
+            storageMode: 'supabase',
+            tableUninitialized: direct.tableUninitialized,
+          };
         }
       }
       if (IS_PRODUCTION) {
-        return { testimonials: [], storageMode: 'supabase' };
+        throw new TestimonialServiceError(
+          'Los testimonios no están disponibles temporalmente.',
+          503
+        );
       }
       const localApproved = readLocalTestimonials()
         .filter((t) => t.status === 'approved')
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      return { testimonials: localApproved, storageMode: 'local' };
+      return {
+        testimonials: localApproved,
+        storageMode: 'local',
+        tableUninitialized: false,
+      };
     }
 
     throw new TestimonialServiceError(
-      data.error ?? 'No se pudieron cargar los testimonios.',
+      data?.error ?? 'No se pudieron cargar los testimonios.',
       res.status
     );
   } catch (err) {
@@ -147,7 +169,11 @@ export async function getPublicApprovedTestimonials(): Promise<{
     const localApproved = readLocalTestimonials()
       .filter((t) => t.status === 'approved')
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    return { testimonials: localApproved, storageMode: 'local' };
+    return {
+      testimonials: localApproved,
+      storageMode: 'local',
+      tableUninitialized: false,
+    };
   }
 }
 
@@ -160,14 +186,14 @@ export async function submitPublicTestimonial(
     body: JSON.stringify(input),
   });
 
-  const data = (await res.json()) as {
+  const data = await safeParseJson<{
     testimonial?: TestimonialRecord;
     message?: string;
     fallback?: boolean;
     error?: string;
-  };
+  }>(res);
 
-  if (res.status === 503 && data.fallback) {
+  if (res.status === 503 && data?.fallback) {
     if (IS_PRODUCTION) {
       throw new TestimonialServiceError(
         'El envío de testimonios no está disponible temporalmente en producción.',
@@ -192,9 +218,9 @@ export async function submitPublicTestimonial(
     };
   }
 
-  if (!res.ok || !data.testimonial) {
+  if (!res.ok || !data?.testimonial) {
     throw new TestimonialServiceError(
-      data.error ?? 'No se pudo enviar tu testimonio.',
+      data?.error ?? 'No se pudo enviar tu testimonio.',
       res.status
     );
   }
@@ -211,22 +237,24 @@ export async function submitPublicTestimonial(
 export async function getAdminTestimonials(): Promise<{
   testimonials: TestimonialRecord[];
   storageMode: 'supabase' | 'local';
+  tableUninitialized?: boolean;
 }> {
   const res = await fetch('/api/admin/testimonials', {
     credentials: 'same-origin',
     cache: 'no-store',
   });
 
-  const data = (await res.json()) as {
+  const data = await safeParseJson<{
     testimonials?: TestimonialRecord[];
+    tableUninitialized?: boolean;
     fallback?: boolean;
     error?: string;
-  };
+  }>(res);
 
-  if (res.status === 503 && data.fallback) {
+  if (res.status === 503 && data?.fallback) {
     if (IS_PRODUCTION) {
       throw new TestimonialServiceError(
-        data.error ?? 'Supabase no está disponible en producción.',
+        data.error ?? 'El almacenamiento en Supabase no está disponible.',
         503
       );
     }
@@ -235,12 +263,13 @@ export async function getAdminTestimonials(): Promise<{
         b.createdAt.localeCompare(a.createdAt)
       ),
       storageMode: 'local',
+      tableUninitialized: false,
     };
   }
 
-  if (!res.ok) {
+  if (!res.ok || !data) {
     throw new TestimonialServiceError(
-      data.error ?? 'No se pudieron cargar los testimonios.',
+      data?.error ?? 'No se pudieron cargar los testimonios.',
       res.status
     );
   }
@@ -248,6 +277,7 @@ export async function getAdminTestimonials(): Promise<{
   return {
     testimonials: data.testimonials ?? [],
     storageMode: 'supabase',
+    tableUninitialized: Boolean(data.tableUninitialized),
   };
 }
 
@@ -265,16 +295,16 @@ export async function updateAdminTestimonialStatus(
     body: JSON.stringify({ testimonialId, status }),
   });
 
-  const data = (await res.json()) as {
+  const data = await safeParseJson<{
     testimonial?: TestimonialRecord;
     fallback?: boolean;
     error?: string;
-  };
+  }>(res);
 
-  if (res.status === 503 && data.fallback) {
+  if (res.status === 503 && data?.fallback) {
     if (IS_PRODUCTION) {
       throw new TestimonialServiceError(
-        data.error ?? 'Supabase no está disponible en producción.',
+        data.error ?? 'El almacenamiento en Supabase no está disponible.',
         503
       );
     }
@@ -290,9 +320,9 @@ export async function updateAdminTestimonialStatus(
     return updatedItem;
   }
 
-  if (!res.ok || !data.testimonial) {
+  if (!res.ok || !data?.testimonial) {
     throw new TestimonialServiceError(
-      data.error ?? 'No se pudo actualizar el estado del testimonio.',
+      data?.error ?? 'No se pudo actualizar el estado del testimonio.',
       res.status
     );
   }
@@ -315,16 +345,16 @@ export async function deleteAdminTestimonial(
     }
   );
 
-  const data = (await res.json()) as {
+  const data = await safeParseJson<{
     ok?: boolean;
     fallback?: boolean;
     error?: string;
-  };
+  }>(res);
 
-  if (res.status === 503 && data.fallback) {
+  if (res.status === 503 && data?.fallback) {
     if (IS_PRODUCTION) {
       throw new TestimonialServiceError(
-        data.error ?? 'Supabase no está disponible en producción.',
+        data.error ?? 'El almacenamiento en Supabase no está disponible.',
         503
       );
     }
@@ -333,9 +363,9 @@ export async function deleteAdminTestimonial(
     return;
   }
 
-  if (!res.ok) {
+  if (!res.ok || !data) {
     throw new TestimonialServiceError(
-      data.error ?? 'No se pudo eliminar el testimonio.',
+      data?.error ?? 'No se pudo eliminar el testimonio.',
       res.status
     );
   }

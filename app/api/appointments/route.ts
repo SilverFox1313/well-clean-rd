@@ -10,38 +10,28 @@ import {
   formatHour24To12,
   getSantoDomingoNowParts,
 } from '@/lib/quote-logic';
+import { sanitizeMultiline, sanitizeSingleLine } from '@/lib/sanitize';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import type { AppointmentRecord, CarpetWashMode } from '@/types/wellclean';
 
 const DATE_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SLOT_ID_RE = /^(\d{4}-\d{2}-\d{2})_(\d{2}):00$/;
 const PHONE_CHARS_RE = /^[+\d\s().-]{7,30}$/;
+const HAS_ALNUM_RE = /[\p{L}\p{N}]/u;
 const MAX_BOOKING_ADVANCE_DAYS = 60;
 const MAX_UNSLOTTED_REQUESTS_PER_DAY = 25;
 const PUBLIC_BOOKING_MAX_REQUESTS = 15;
 const PUBLIC_BOOKING_WINDOW_MS = 10 * 60 * 1000; // 10 minutos
 
-function sanitizeSingleLine(value: unknown, maxLen: number): string {
-  if (typeof value !== 'string') return '';
-  return value
-    .replace(/[\u0000-\u001F\u007F]+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
-}
-
-function sanitizeMultiline(value: unknown, maxLen: number): string {
-  if (typeof value !== 'string') return '';
-  return value
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
+function isValidPhoneFormat(phone: string): boolean {
+  if (!PHONE_CHARS_RE.test(phone)) return false;
+  const digits = phone.replace(/\D/g, '');
+  return digits.length >= 7 && digits.length <= 15;
 }
 
 function isValidOptionalPhone(phone: string): boolean {
   if (!phone) return true;
-  if (!PHONE_CHARS_RE.test(phone)) return false;
-  const digits = phone.replace(/\D/g, '');
-  return digits.length >= 7 && digits.length <= 15;
+  return isValidPhoneFormat(phone);
 }
 
 function normalizeComparablePhone(phone: string): string {
@@ -254,21 +244,28 @@ export async function POST(req: NextRequest) {
 
   const requestedSizeId = sanitizeSingleLine(body.sizeOptionId, 64);
   const requestedSizeLabel = sanitizeSingleLine(body.sizeLabel, 140);
-  const sizeOption =
-    (requestedSizeId
-      ? service.sizeOptions.find((opt) => opt.id === requestedSizeId)
-      : undefined) ??
-    service.sizeOptions.find((opt) =>
-      requestedSizeLabel.startsWith(opt.label)
-    ) ??
-    service.sizeOptions[0];
+  let sizeOption = requestedSizeId
+    ? service.sizeOptions.find((opt) => opt.id === requestedSizeId)
+    : undefined;
 
-  if (
-    requestedSizeId &&
-    !service.sizeOptions.some((opt) => opt.id === requestedSizeId)
-  ) {
+  if (requestedSizeId && !sizeOption) {
     return NextResponse.json(
       { error: 'La modalidad o tamaño seleccionado no corresponde al servicio.' },
+      { status: 400 }
+    );
+  }
+
+  if (!sizeOption && requestedSizeLabel) {
+    sizeOption = service.sizeOptions.find(
+      (opt) =>
+        requestedSizeLabel === opt.label ||
+        requestedSizeLabel.startsWith(`${opt.label} (`)
+    );
+  }
+
+  if (!sizeOption) {
+    return NextResponse.json(
+      { error: 'Debes seleccionar una modalidad o tamaño válido para el servicio.' },
       { status: 400 }
     );
   }
@@ -321,7 +318,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const clientName = sanitizeSingleLine(body.clientName, 100) || 'Cliente Web';
+  const rawClientName = sanitizeSingleLine(body.clientName, 100);
   const clientPhone = sanitizeSingleLine(body.clientPhone, 30);
   if (!isValidOptionalPhone(clientPhone)) {
     return NextResponse.json(
@@ -337,13 +334,33 @@ export async function POST(req: NextRequest) {
   const notes = sanitizeMultiline(body.notes, 500);
   const hasPetAddon = service.supportsPetAddon && Boolean(body.hasPetAddon);
 
+  const hasCarpetModeField =
+    body.carpetMode !== undefined &&
+    body.carpetMode !== null &&
+    body.carpetMode !== '';
   const rawCarpetMode = sanitizeSingleLine(body.carpetMode, 32);
-  const carpetMode: CarpetWashMode | undefined = service.supportsCarpetMode
-    ? rawCarpetMode === 'mantenimiento_en_sitio' ||
-      requestedSizeLabel.includes('Mantenimiento en sitio')
-      ? 'mantenimiento_en_sitio'
-      : 'profundo_retiro'
-    : undefined;
+  let carpetMode: CarpetWashMode | undefined;
+
+  if (service.supportsCarpetMode) {
+    if (
+      rawCarpetMode !== 'profundo_retiro' &&
+      rawCarpetMode !== 'mantenimiento_en_sitio'
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            'Selecciona una modalidad válida para el lavado de alfombras (con retiro o en sitio).',
+        },
+        { status: 400 }
+      );
+    }
+    carpetMode = rawCarpetMode;
+  } else if (hasCarpetModeField) {
+    return NextResponse.json(
+      { error: 'La modalidad de alfombra no aplica para este servicio.' },
+      { status: 400 }
+    );
+  }
 
   const rawCustomRate =
     sizeOption.confirmedPrice === null &&
@@ -400,6 +417,29 @@ export async function POST(req: NextRequest) {
 
     timeSlotId = rawSlotId;
     timeLabel = formatHour24To12(hour);
+
+    if (
+      Array.from(rawClientName).length < 2 ||
+      !HAS_ALNUM_RE.test(rawClientName)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            'Ingresa tu nombre (mínimo 2 caracteres) para apartar un bloque horario.',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!clientPhone || !isValidPhoneFormat(clientPhone)) {
+      return NextResponse.json(
+        {
+          error:
+            'Ingresa un número de WhatsApp o teléfono válido para apartar un bloque horario.',
+        },
+        { status: 400 }
+      );
+    }
   } else {
     // Sin horario específico: el día aún debe tener margen >= 12h antes de su último bloque operativo
     const isSaturday = weekday === 6;
@@ -415,6 +455,8 @@ export async function POST(req: NextRequest) {
       );
     }
   }
+
+  const clientName = rawClientName || 'Cliente Web';
 
   // Verificar si el día o el slot están bloqueados manualmente en Supabase
   const dayCheck = await admin

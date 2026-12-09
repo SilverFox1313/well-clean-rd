@@ -1,3 +1,4 @@
+import { safeParseJson } from '@/lib/sanitize';
 import {
   fetchPublicAvailabilityFromSupabase,
   isSupabaseClientConfigured,
@@ -240,12 +241,14 @@ export class SupabaseWithLocalFallbackProvider
           cache: 'no-store',
         });
 
-        const data = (await res.json()) as Partial<AvailabilitySnapshot> & {
-          fallback?: boolean;
-          error?: string;
-        };
+        const data = await safeParseJson<
+          Partial<AvailabilitySnapshot> & {
+            fallback?: boolean;
+            error?: string;
+          }
+        >(res);
 
-        if (res.status === 503 && data.fallback) {
+        if (res.status === 503 && data?.fallback) {
           if (IS_PRODUCTION) {
             throw new AvailabilityConflictError(
               'El almacenamiento en Supabase no está disponible en producción.',
@@ -255,9 +258,9 @@ export class SupabaseWithLocalFallbackProvider
           return this.getSnapshotSync();
         }
 
-        if (!res.ok) {
+        if (!res.ok || !data) {
           throw new AvailabilityConflictError(
-            data.error ?? 'No se pudo cargar la agenda administrativa.',
+            data?.error ?? 'No se pudo cargar la agenda administrativa.',
             res.status
           );
         }
@@ -287,12 +290,14 @@ export class SupabaseWithLocalFallbackProvider
         cache: 'no-store',
       });
 
-      const data = (await res.json()) as Partial<AvailabilitySnapshot> & {
-        fallback?: boolean;
-        error?: string;
-      };
+      const data = await safeParseJson<
+        Partial<AvailabilitySnapshot> & {
+          fallback?: boolean;
+          error?: string;
+        }
+      >(res);
 
-      if (res.ok) {
+      if (res.ok && data) {
         return {
           blockedDays: data.blockedDays ?? [],
           blockedSlots: data.blockedSlots ?? [],
@@ -301,7 +306,7 @@ export class SupabaseWithLocalFallbackProvider
         };
       }
 
-      if (res.status === 503 && data.fallback) {
+      if (res.status === 503 && data?.fallback) {
         if (isSupabaseClientConfigured()) {
           const publicData = await fetchPublicAvailabilityFromSupabase();
           if (publicData) {
@@ -368,13 +373,13 @@ export class SupabaseWithLocalFallbackProvider
         `/api/appointments?date=${encodeURIComponent(dateIso)}`,
         { cache: 'no-store' }
       );
-      const data = (await res.json()) as {
+      const data = await safeParseJson<{
         blockedDays?: string[];
         blockedSlots?: string[];
         fallback?: boolean;
-      };
+      }>(res);
 
-      if (res.ok) {
+      if (res.ok && data) {
         return {
           blockedDays: data.blockedDays ?? [],
           blockedSlots: data.blockedSlots ?? [],
@@ -382,7 +387,7 @@ export class SupabaseWithLocalFallbackProvider
         };
       }
 
-      if (res.status === 503 && data.fallback) {
+      if (res.status === 503 && data?.fallback) {
         if (IS_PRODUCTION && !isSupabaseClientConfigured()) {
           throw new AvailabilityConflictError(
             'No se pudo consultar la disponibilidad de la fecha seleccionada.',
@@ -450,12 +455,12 @@ export class SupabaseWithLocalFallbackProvider
         }
       );
 
-      const data = (await res.json()) as {
+      const data = await safeParseJson<{
         fallback?: boolean;
         error?: string;
-      };
+      }>(res);
 
-      if (res.status === 503 && data.fallback) {
+      if (res.status === 503 && data?.fallback) {
         if (IS_PRODUCTION) {
           throw new AvailabilityConflictError(
             data.error ?? 'Supabase no está disponible en producción.',
@@ -466,9 +471,9 @@ export class SupabaseWithLocalFallbackProvider
         return;
       }
 
-      if (!res.ok) {
+      if (!res.ok || !data) {
         throw new AvailabilityConflictError(
-          data.error ?? 'No se pudo actualizar el horario.',
+          data?.error ?? 'No se pudo actualizar el horario.',
           res.status
         );
       }
@@ -510,12 +515,12 @@ export class SupabaseWithLocalFallbackProvider
         }
       );
 
-      const data = (await res.json()) as {
+      const data = await safeParseJson<{
         fallback?: boolean;
         error?: string;
-      };
+      }>(res);
 
-      if (res.status === 503 && data.fallback) {
+      if (res.status === 503 && data?.fallback) {
         if (IS_PRODUCTION) {
           throw new AvailabilityConflictError(
             data.error ?? 'Supabase no está disponible en producción.',
@@ -526,9 +531,9 @@ export class SupabaseWithLocalFallbackProvider
         return;
       }
 
-      if (!res.ok) {
+      if (!res.ok || !data) {
         throw new AvailabilityConflictError(
-          data.error ?? 'No se pudo actualizar el día.',
+          data?.error ?? 'No se pudo actualizar el día.',
           res.status
         );
       }
@@ -574,13 +579,13 @@ export class SupabaseWithLocalFallbackProvider
         }),
       });
 
-      const data = (await res.json()) as {
+      const data = await safeParseJson<{
         appointment?: AppointmentRecord;
         fallback?: boolean;
         error?: string;
-      };
+      }>(res);
 
-      if (res.status === 503 && data.fallback) {
+      if (res.status === 503 && data?.fallback) {
         if (IS_PRODUCTION) {
           throw new AvailabilityConflictError(
             data.error ?? 'Supabase no está disponible en producción.',
@@ -590,9 +595,9 @@ export class SupabaseWithLocalFallbackProvider
         return this.createLocalAppointment(input);
       }
 
-      if (!res.ok || !data.appointment) {
+      if (!res.ok || !data?.appointment) {
         throw new AvailabilityConflictError(
-          data.error ?? 'No se pudo registrar la cita.',
+          data?.error ?? 'No se pudo registrar la cita.',
           res.status
         );
       }
@@ -607,13 +612,13 @@ export class SupabaseWithLocalFallbackProvider
       body: JSON.stringify(input),
     });
 
-    const data = (await res.json()) as {
+    const data = await safeParseJson<{
       appointment?: AppointmentRecord;
       fallback?: boolean;
       error?: string;
-    };
+    }>(res);
 
-    if (res.status === 503 && data.fallback) {
+    if (res.status === 503 && data?.fallback) {
       if (IS_PRODUCTION) {
         throw new AvailabilityConflictError(
           'El sistema de reservas no está disponible temporalmente. Por favor escríbenos por WhatsApp.',
@@ -623,9 +628,9 @@ export class SupabaseWithLocalFallbackProvider
       return this.createLocalAppointment(input);
     }
 
-    if (!res.ok || !data.appointment) {
+    if (!res.ok || !data?.appointment) {
       throw new AvailabilityConflictError(
-        data.error ?? 'No se pudo registrar la solicitud.',
+        data?.error ?? 'No se pudo registrar la solicitud.',
         res.status
       );
     }
@@ -650,12 +655,12 @@ export class SupabaseWithLocalFallbackProvider
         body: JSON.stringify({ appointmentId, status }),
       });
 
-      const data = (await res.json()) as {
+      const data = await safeParseJson<{
         fallback?: boolean;
         error?: string;
-      };
+      }>(res);
 
-      if (res.status === 503 && data.fallback) {
+      if (res.status === 503 && data?.fallback) {
         if (IS_PRODUCTION) {
           throw new AvailabilityConflictError(
             data.error ?? 'Supabase no está disponible en producción.',
@@ -666,9 +671,9 @@ export class SupabaseWithLocalFallbackProvider
         return;
       }
 
-      if (!res.ok) {
+      if (!res.ok || !data) {
         throw new AvailabilityConflictError(
-          data.error ?? 'No se pudo actualizar el estado.',
+          data?.error ?? 'No se pudo actualizar el estado.',
           res.status
         );
       }

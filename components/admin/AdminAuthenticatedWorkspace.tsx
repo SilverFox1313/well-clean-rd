@@ -39,6 +39,7 @@ import {
 import type {
   AppointmentRecord,
   AppointmentStatus,
+  CreateAppointmentInput,
   TestimonialRecord,
   TestimonialStatus,
 } from '@/types/wellclean';
@@ -92,6 +93,8 @@ export default function AdminAuthenticatedWorkspace({
   const [blockedDays, setBlockedDays] = useState<string[]>([]);
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   const [testimonials, setTestimonials] = useState<TestimonialRecord[]>([]);
+  const [testimonialsTableUninitialized, setTestimonialsTableUninitialized] =
+    useState(false);
   const [busyTestimonialId, setBusyTestimonialId] = useState<string | null>(
     null
   );
@@ -104,6 +107,7 @@ export default function AdminAuthenticatedWorkspace({
     try {
       const res = await getAdminTestimonials();
       setTestimonials(res.testimonials);
+      setTestimonialsTableUninitialized(Boolean(res.tableUninitialized));
     } catch (err) {
       if (err instanceof TestimonialServiceError && err.statusCode === 401) {
         onSessionExpired('Tu sesión expiró. Ingresa nuevamente.');
@@ -328,7 +332,7 @@ export default function AdminAuthenticatedWorkspace({
   };
 
   const handleCreateManualAppointment = async (
-    input: Omit<AppointmentRecord, 'id' | 'createdAt'>
+    input: CreateAppointmentInput
   ) => {
     setAdminActionError(null);
     await localAvailabilityService.createAppointment(input, true);
@@ -978,7 +982,17 @@ export default function AdminAuthenticatedWorkspace({
               </p>
             </div>
 
-            {filteredTestimonials.length === 0 ? (
+            {testimonialsTableUninitialized ? (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 p-6 text-center dark:border-amber-500/35 dark:bg-amber-950/30">
+                <p className="font-display text-base font-semibold text-amber-950 dark:text-amber-100">
+                  Almacenamiento de testimonios pendiente de inicialización
+                </p>
+                <p className="mt-1.5 text-sm text-amber-900/90 dark:text-amber-200/90">
+                  La tabla de testimonios aún no ha sido creada en el backend.
+                  Ejecuta la migración correspondiente para habilitar reseñas y moderación.
+                </p>
+              </div>
+            ) : filteredTestimonials.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white dark:border-slate-700 dark:bg-[#0e151b] p-8 text-center">
                 <p className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                   No hay testimonios en este estado

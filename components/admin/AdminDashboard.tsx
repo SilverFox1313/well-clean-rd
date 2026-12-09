@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ShieldCheck } from 'lucide-react';
 import { BUSINESS_INFO } from '@/data/wellclean-config';
+import { safeParseJson } from '@/lib/sanitize';
 import ThemeToggle from '@/components/ThemeToggle';
 
 const AdminAuthenticatedWorkspace = dynamic(
@@ -45,15 +46,15 @@ export default function AdminDashboard() {
           credentials: 'same-origin',
           cache: 'no-store',
         });
-        const data = (await res.json()) as {
+        const data = await safeParseJson<{
           configuredViaEnv?: boolean;
           authenticated?: boolean;
-        };
+        }>(res);
         if (!active) return;
         setAuth({
           loading: false,
-          configuredViaEnv: Boolean(data.configuredViaEnv),
-          authenticated: Boolean(data.authenticated),
+          configuredViaEnv: Boolean(data?.configuredViaEnv),
+          authenticated: Boolean(data?.authenticated),
         });
       } catch {
         if (!active) return;
@@ -72,7 +73,7 @@ export default function AdminDashboard() {
 
     if (!auth.configuredViaEnv) {
       setAuthError(
-        'El acceso administrativo requiere configurar ADMIN_PASSCODE y ADMIN_SESSION_SECRET en el servidor.'
+        'El acceso administrativo no está habilitado en la configuración del servidor.'
       );
       return;
     }
@@ -91,14 +92,14 @@ export default function AdminDashboard() {
         }),
       });
 
-      const data = (await res.json()) as {
+      const data = await safeParseJson<{
         authenticated?: boolean;
         error?: string;
         configuredViaEnv?: boolean;
-      };
+      }>(res);
 
-      if (!res.ok || !data.authenticated) {
-        setAuthError(data.error ?? 'No se pudo iniciar sesión.');
+      if (!res.ok || !data?.authenticated) {
+        setAuthError(data?.error ?? 'No se pudo iniciar sesión.');
         return;
       }
 
@@ -185,10 +186,9 @@ export default function AdminDashboard() {
                 role="alert"
                 className="mt-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/40 dark:text-amber-200"
               >
-                El panel administrativo requiere definir{' '}
-                <code className="font-mono font-semibold">ADMIN_PASSCODE</code> y{' '}
-                <code className="font-mono font-semibold">ADMIN_SESSION_SECRET</code>{' '}
-                en la configuración del servidor para habilitar el acceso.
+                El panel administrativo aún no está habilitado en la configuración
+                del servidor. Contacta al administrador del sistema para completar la
+                configuración de acceso.
               </div>
             ) : (
               <form onSubmit={handleLogin} className="mt-6 space-y-4">

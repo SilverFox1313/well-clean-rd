@@ -3,6 +3,7 @@ import {
   isAdminRequestAuthenticated,
   verifySameOriginMutation,
 } from '@/lib/admin-auth-server';
+import { sanitizeSingleLine } from '@/lib/sanitize';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import type { TestimonialRecord, TestimonialStatus } from '@/types/wellclean';
 
@@ -14,14 +15,6 @@ const VALID_TESTIMONIAL_STATUSES: TestimonialStatus[] = [
   'approved',
   'rejected',
 ];
-
-function sanitizeSingleLine(value: unknown, maxLen: number): string {
-  if (typeof value !== 'string') return '';
-  return value
-    .replace(/[\u0000-\u001F\u007F]+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
-}
 
 function mapRowToTestimonial(
   row: Record<string, unknown>

@@ -38,6 +38,7 @@ export default function TestimonialsSection() {
   const [testimonials, setTestimonials] = useState<TestimonialRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [tableUninitialized, setTableUninitialized] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [clientName, setClientName] = useState('');
@@ -56,6 +57,7 @@ export default function TestimonialsSection() {
     try {
       const res = await getPublicApprovedTestimonials();
       setTestimonials(res.testimonials);
+      setTableUninitialized(Boolean(res.tableUninitialized));
       setLoadError(null);
     } catch (err) {
       setLoadError(
@@ -75,6 +77,7 @@ export default function TestimonialsSection() {
         const res = await getPublicApprovedTestimonials();
         if (!active) return;
         setTestimonials(res.testimonials);
+        setTableUninitialized(Boolean(res.tableUninitialized));
         setLoadError(null);
       } catch (err) {
         if (!active) return;
@@ -132,7 +135,7 @@ export default function TestimonialsSection() {
     const trimmedService = service.trim();
     const trimmedComment = comment.trim();
 
-    if (trimmedName.length < 2) {
+    if (Array.from(trimmedName).length < 2 || !/[\p{L}\p{N}]/u.test(trimmedName)) {
       setFormError('Por favor ingresa tu nombre (mínimo 2 caracteres).');
       return;
     }
@@ -147,7 +150,10 @@ export default function TestimonialsSection() {
       return;
     }
 
-    if (trimmedComment.length < 10) {
+    if (
+      Array.from(trimmedComment).length < 10 ||
+      !/[\p{L}\p{N}]/u.test(trimmedComment)
+    ) {
       setFormError(
         'Cuéntanos brevemente tu experiencia (mínimo 10 caracteres).'
       );
@@ -228,16 +234,18 @@ export default function TestimonialsSection() {
             )}
           </div>
 
-          <div data-faq-avoid="true" className="shrink-0">
-            <button
-              type="button"
-              onClick={openModal}
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
-            >
-              <MessageSquarePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Dejar un testimonio</span>
-            </button>
-          </div>
+          {!tableUninitialized && (
+            <div data-faq-avoid="true" className="shrink-0">
+              <button
+                type="button"
+                onClick={openModal}
+                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
+              >
+                <MessageSquarePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Dejar un testimonio</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Estado de carga */}
@@ -272,18 +280,27 @@ export default function TestimonialsSection() {
             <p className="font-display text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100">
               Aún no hay reseñas publicadas
             </p>
-            <p className="mx-auto mt-1.5 max-w-lg text-sm text-slate-600 dark:text-slate-400">
-              ¡Sé el primero en compartir tu experiencia con Well Clean RD! Tu
-              comentario aparecerá aquí tras ser aprobado por nuestro equipo.
-            </p>
-            <button
-              type="button"
-              onClick={openModal}
-              className="mt-5 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
-            >
-              <MessageSquarePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Escribir el primer testimonio</span>
-            </button>
+            {tableUninitialized ? (
+              <p className="mx-auto mt-1.5 max-w-lg text-sm text-slate-600 dark:text-slate-400">
+                La sección de testimonios se está preparando. Vuelve pronto para
+                conocer y compartir experiencias con Well Clean RD.
+              </p>
+            ) : (
+              <>
+                <p className="mx-auto mt-1.5 max-w-lg text-sm text-slate-600 dark:text-slate-400">
+                  ¡Sé el primero en compartir tu experiencia con Well Clean RD! Tu
+                  comentario aparecerá aquí tras ser aprobado por nuestro equipo.
+                </p>
+                <button
+                  type="button"
+                  onClick={openModal}
+                  className="mt-5 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
+                >
+                  <MessageSquarePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Escribir el primer testimonio</span>
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">

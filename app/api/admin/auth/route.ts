@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error:
-          'El acceso administrativo no está completamente configurado en el servidor (ADMIN_PASSCODE y ADMIN_SESSION_SECRET).',
+          'El acceso administrativo no está habilitado en la configuración del servidor.',
       },
       { status: 503 }
     );

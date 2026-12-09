@@ -11,9 +11,10 @@ import {
   generateWeekDays,
 } from '@/lib/quote-logic';
 import type {
-  AppointmentRecord,
   AppointmentSource,
   AppointmentStatus,
+  CarpetWashMode,
+  CreateAppointmentInput,
 } from '@/types/wellclean';
 
 interface ManualAppointmentModalProps {
@@ -21,9 +22,7 @@ interface ManualAppointmentModalProps {
   onClose: () => void;
   blockedDays: string[];
   blockedSlots: string[];
-  onCreate: (
-    input: Omit<AppointmentRecord, 'id' | 'createdAt'>
-  ) => Promise<void>;
+  onCreate: (input: CreateAppointmentInput) => Promise<void>;
 }
 
 const PHONE_CHARS_RE = /^[+\d\s().-]{7,30}$/;
@@ -53,6 +52,8 @@ function ManualAppointmentModalForm({
   const [sizeOptionId, setSizeOptionId] = useState(
     SERVICES_CATALOG[0].sizeOptions[0].id
   );
+  const [carpetMode, setCarpetMode] =
+    useState<CarpetWashMode>('profundo_retiro');
   const [quantity, setQuantity] = useState(1);
   const [zoneId, setZoneId] = useState(COVERAGE_ZONES[0].id);
   const [sectorOrAddress, setSectorOrAddress] = useState('');
@@ -89,6 +90,7 @@ function ManualAppointmentModalForm({
     const svc = SERVICES_CATALOG.find((s) => s.id === nextId) ?? SERVICES_CATALOG[0];
     setServiceId(svc.id);
     setSizeOptionId(svc.sizeOptions[0].id);
+    setCarpetMode('profundo_retiro');
     if (!svc.supportsPetAddon) {
       setHasPetAddon(false);
     }
@@ -127,10 +129,15 @@ function ManualAppointmentModalForm({
     const maxQty = selectedSize.maxQuantity ?? selectedService.maxQuantity ?? 20;
     const safeQty = Math.min(maxQty, Math.max(1, Math.floor(Number(quantity) || 1)));
 
+    const effectiveCarpetMode = selectedService.supportsCarpetMode
+      ? carpetMode
+      : undefined;
+
     const quoteCalc = calculateQuote({
       serviceId: selectedService.id,
       sizeOptionId: selectedSize.id,
       quantity: safeQty,
+      carpetMode: effectiveCarpetMode,
       hasPetStainsOrOdor: selectedService.supportsPetAddon ? hasPetAddon : false,
       zoneId: selectedZone.id,
       specificSectorOrAddress: sectorOrAddress.trim(),
@@ -147,6 +154,14 @@ function ManualAppointmentModalForm({
           : customEstimate.trim();
     }
 
+    const registeredSizeLabel = selectedService.supportsCarpetMode
+      ? `${selectedSize.label} (${
+          carpetMode === 'profundo_retiro'
+            ? 'Profundo con retiro'
+            : 'Mantenimiento en sitio'
+        })`
+      : selectedSize.label;
+
     setErrorMsg(null);
     setSubmitting(true);
     try {
@@ -155,8 +170,10 @@ function ManualAppointmentModalForm({
         clientPhone: trimmedPhone,
         serviceId: selectedService.id,
         serviceName: selectedService.name,
-        sizeLabel: selectedSize.label,
+        sizeOptionId: selectedSize.id,
+        sizeLabel: registeredSizeLabel,
         quantity: safeQty,
+        carpetMode: effectiveCarpetMode,
         zoneId: selectedZone.id,
         zoneName: selectedZone.name,
         sectorOrAddress: sectorOrAddress.trim(),
@@ -369,6 +386,32 @@ function ManualAppointmentModalForm({
             </div>
           </div>
 
+          {selectedService.supportsCarpetMode && (
+            <div>
+              <label
+                htmlFor="manual-carpet-mode"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
+                Modalidad de lavado de alfombra
+              </label>
+              <select
+                id="manual-carpet-mode"
+                value={carpetMode}
+                onChange={(e) =>
+                  setCarpetMode(e.target.value as CarpetWashMode)
+                }
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:focus:border-cyan-400"
+              >
+                <option value="profundo_retiro">
+                  Lavado profundo con retiro
+                </option>
+                <option value="mantenimiento_en_sitio">
+                  Mantenimiento en sitio
+                </option>
+              </select>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label
@@ -485,15 +528,21 @@ function ManualAppointmentModalForm({
               />
             </div>
 
-            <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 self-end rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100">
-              <input
-                type="checkbox"
-                checked={hasPetAddon}
-                onChange={(e) => setHasPetAddon(e.target.checked)}
-                className="h-4 w-4 accent-cyan-700 dark:accent-cyan-400"
-              />
-              <span>Incluye extra mascotas / orina</span>
-            </label>
+            {selectedService.supportsPetAddon ? (
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 self-end rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100">
+                <input
+                  type="checkbox"
+                  checked={hasPetAddon}
+                  onChange={(e) => setHasPetAddon(e.target.checked)}
+                  className="h-4 w-4 accent-cyan-700 dark:accent-cyan-400"
+                />
+                <span>Incluye extra mascotas / orina</span>
+              </label>
+            ) : (
+              <div className="flex min-h-[44px] items-center self-end rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs text-slate-500 dark:border-slate-800 dark:bg-[#080d12] dark:text-slate-400">
+                Extra mascotas no aplica para este servicio
+              </div>
+            )}
           </div>
 
           <div>

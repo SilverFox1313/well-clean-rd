@@ -278,8 +278,37 @@ export default function QuoteAndBookingSection({
       return;
     }
 
+    const trimmedName = (selection.clientName ?? '').trim();
     const trimmedPhone = (selection.clientPhone ?? '').trim();
-    if (trimmedPhone) {
+
+    if (booking.timeSlotId) {
+      if (
+        Array.from(trimmedName).length < 2 ||
+        !/[\p{L}\p{N}]/u.test(trimmedName)
+      ) {
+        setBookingErrorState({
+          fingerprint: selectionFingerprint,
+          message:
+            'Ingresa tu nombre (mínimo 2 caracteres) para apartar un bloque horario.',
+        });
+        return;
+      }
+
+      const digits = trimmedPhone.replace(/\D/g, '');
+      if (
+        !trimmedPhone ||
+        !PHONE_CHARS_RE.test(trimmedPhone) ||
+        digits.length < 7 ||
+        digits.length > 15
+      ) {
+        setBookingErrorState({
+          fingerprint: selectionFingerprint,
+          message:
+            'Ingresa un número de WhatsApp o teléfono válido (mín. 7 dígitos) para apartar un bloque horario.',
+        });
+        return;
+      }
+    } else if (trimmedPhone) {
       const digits = trimmedPhone.replace(/\D/g, '');
       if (
         !PHONE_CHARS_RE.test(trimmedPhone) ||
@@ -755,10 +784,12 @@ export default function QuoteAndBookingSection({
                   </select>
                 </div>
 
-                {/* Bloque ligero para datos opcionales */}
+                {/* Bloque para datos de contacto y ubicación */}
                 <div className="space-y-2.5 md:space-y-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 md:rounded-none md:border-0 md:bg-transparent md:p-0 dark:border-slate-800 dark:bg-[#091016] md:dark:bg-transparent">
                   <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 md:hidden">
-                    Datos opcionales de contacto y ubicación
+                    {booking.timeSlotId
+                      ? 'Datos obligatorios para apartar horario'
+                      : 'Datos opcionales de contacto y ubicación'}
                   </p>
 
                   <div className="grid grid-cols-2 gap-2.5 md:gap-4">
@@ -767,12 +798,19 @@ export default function QuoteAndBookingSection({
                         htmlFor="quote-client-name"
                         className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                       >
-                        <span className="md:hidden">Nombre</span>
-                        <span className="hidden md:inline">Tu nombre (recomendado)</span>
+                        <span className="md:hidden">
+                          {booking.timeSlotId ? 'Nombre *' : 'Nombre'}
+                        </span>
+                        <span className="hidden md:inline">
+                          {booking.timeSlotId
+                            ? 'Tu nombre * (obligatorio para apartar)'
+                            : 'Tu nombre (recomendado)'}
+                        </span>
                       </label>
                       <input
                         id="quote-client-name"
                         type="text"
+                        required={Boolean(booking.timeSlotId)}
                         maxLength={100}
                         placeholder="Ej: Laura M."
                         value={selection.clientName ?? ''}
@@ -791,14 +829,19 @@ export default function QuoteAndBookingSection({
                         htmlFor="quote-client-phone"
                         className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                       >
-                        <span className="md:hidden">WhatsApp</span>
+                        <span className="md:hidden">
+                          {booking.timeSlotId ? 'WhatsApp *' : 'WhatsApp'}
+                        </span>
                         <span className="hidden md:inline">
-                          Tu WhatsApp o teléfono (recomendado)
+                          {booking.timeSlotId
+                            ? 'Tu WhatsApp o teléfono * (obligatorio)'
+                            : 'Tu WhatsApp o teléfono (recomendado)'}
                         </span>
                       </label>
                       <input
                         id="quote-client-phone"
                         type="tel"
+                        required={Boolean(booking.timeSlotId)}
                         maxLength={30}
                         placeholder="809-555-1234"
                         value={selection.clientPhone ?? ''}
