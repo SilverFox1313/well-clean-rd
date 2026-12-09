@@ -1,8 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   MessageSquarePlus,
   Star,
   X,
@@ -34,11 +36,108 @@ function formatTestimonialDate(isoString: string): string {
   }
 }
 
+function getStarFillWidthClass(average: number, starPosition: number): string {
+  const fraction = Math.max(0, Math.min(1, average - (starPosition - 1)));
+  if (fraction >= 0.85) return 'w-full';
+  if (fraction >= 0.6) return 'w-3/4';
+  if (fraction >= 0.35) return 'w-1/2';
+  if (fraction >= 0.15) return 'w-1/4';
+  return 'w-0';
+}
+
+function TestimonialCard({ item }: { item: TestimonialRecord }) {
+  const [expanded, setExpanded] = useState(false);
+  const [isOverflowing, setIsOverflowing] = useState(false);
+  const commentRef = useRef<HTMLParagraphElement | null>(null);
+  const dateText = formatTestimonialDate(item.createdAt);
+
+  useEffect(() => {
+    const el = commentRef.current;
+    if (!el || expanded) return;
+
+    const measure = () => {
+      const nextOverflowing = el.scrollHeight > el.clientHeight + 2;
+      setIsOverflowing((prev) =>
+        prev === nextOverflowing ? prev : nextOverflowing
+      );
+    };
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [expanded, item.comment]);
+
+  const showToggle = expanded || isOverflowing;
+
+  return (
+    <article className="flex w-full shrink-0 snap-start flex-col rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-[#159DD7]/55 dark:border-slate-800 dark:bg-[#0e151b] dark:hover:border-[#08AFEB]/50 sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)]">
+      <div className="flex items-center justify-between gap-3">
+        <div
+          className="flex items-center gap-1"
+          aria-label={`Calificación: ${item.rating} de 5 estrellas`}
+        >
+          {[1, 2, 3, 4, 5].map((star) => (
+            <Star
+              key={star}
+              className={`h-4 w-4 ${
+                star <= item.rating
+                  ? 'fill-amber-400 text-amber-400'
+                  : 'text-slate-300 dark:text-slate-700'
+              }`}
+              aria-hidden="true"
+            />
+          ))}
+        </div>
+        {dateText && (
+          <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+            {dateText}
+          </span>
+        )}
+      </div>
+
+      <p
+        ref={commentRef}
+        className={`mt-3.5 whitespace-pre-line break-words text-sm leading-relaxed text-slate-700 dark:text-slate-300 ${
+          expanded ? '' : 'line-clamp-4'
+        }`}
+      >
+        &ldquo;{item.comment}&rdquo;
+      </p>
+
+      {showToggle && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setExpanded((prev) => !prev)}
+            aria-expanded={expanded}
+            className="mt-1 inline-flex min-h-[28px] items-center rounded-md py-0.5 text-xs font-semibold text-[#0D77A8] transition-colors hover:text-[#1085BC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:text-[#08AFEB] dark:hover:text-sky-300 dark:focus-visible:ring-[#08AFEB]"
+          >
+            {expanded ? 'Ver menos' : 'Ver más'}
+          </button>
+        </div>
+      )}
+
+      <div className="mt-4 border-t border-slate-200/80 pt-3 dark:border-slate-800">
+        <p className="truncate font-display text-sm font-bold text-slate-900 dark:text-slate-100">
+          {item.clientName}
+        </p>
+        <p className="mt-0.5 truncate text-xs font-medium text-[#0D77A8] dark:text-[#08AFEB]">
+          {item.service}
+        </p>
+      </div>
+    </article>
+  );
+}
+
 export default function TestimonialsSection() {
   const [testimonials, setTestimonials] = useState<TestimonialRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tableUninitialized, setTableUninitialized] = useState(false);
+
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [clientName, setClientName] = useState('');
@@ -184,13 +283,52 @@ export default function TestimonialsSection() {
     }
   };
 
-  const averageRating =
+  const averageNumeric =
     testimonials.length > 0
-      ? (
-          testimonials.reduce((acc, item) => acc + item.rating, 0) /
-          testimonials.length
-        ).toFixed(1)
+      ? testimonials.reduce((acc, item) => acc + item.rating, 0) /
+        testimonials.length
       : null;
+
+  const averageRating =
+    averageNumeric !== null ? averageNumeric.toFixed(1) : null;
+
+  const updateScrollButtons = useCallback(() => {
+    const el = carouselRef.current;
+    if (!el) {
+      setCanScrollLeft(false);
+      setCanScrollRight(false);
+      return;
+    }
+    const nextLeft = el.scrollLeft > 4;
+    const nextRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setCanScrollLeft((prev) => (prev === nextLeft ? prev : nextLeft));
+    setCanScrollRight((prev) => (prev === nextRight ? prev : nextRight));
+  }, []);
+
+  useEffect(() => {
+    const el = carouselRef.current;
+    if (!el) return;
+
+    const observer = new ResizeObserver(() => {
+      updateScrollButtons();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [testimonials.length, loading, loadError, updateScrollButtons]);
+
+  const scrollCarousel = (direction: -1 | 1) => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const firstCard = el.firstElementChild as HTMLElement | null;
+    const step = firstCard ? firstCard.offsetWidth + 16 : 360;
+    const reducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
+    el.scrollBy({
+      left: direction * step,
+      behavior: reducedMotion ? 'auto' : 'smooth',
+    });
+  };
 
   const displayedStars = hoverRating ?? rating;
 
@@ -212,26 +350,6 @@ export default function TestimonialsSection() {
               Reseñas reales de nuestros clientes en Santo Domingo. Cada comentario
               pasa por verificación antes de publicarse.
             </p>
-            {averageRating && (
-              <p className="mt-2.5 flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300">
-                <Star
-                  className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400"
-                  aria-hidden="true"
-                />
-                <span className="font-mono tabular-nums font-semibold">
-                  {averageRating} / 5.0
-                </span>
-                <span aria-hidden="true" className="text-slate-400">
-                  ·
-                </span>
-                <span className="tabular-nums">
-                  {testimonials.length}{' '}
-                  {testimonials.length === 1
-                    ? 'testimonio aprobado'
-                    : 'testimonios aprobados'}
-                </span>
-              </p>
-            )}
           </div>
 
           {!tableUninitialized && (
@@ -250,19 +368,19 @@ export default function TestimonialsSection() {
 
         {/* Estado de carga */}
         {loading ? (
-          <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 flex gap-4 overflow-hidden pb-2">
             {Array.from({ length: 3 }).map((_, idx) => (
               <div
                 key={idx}
                 aria-hidden="true"
-                className="h-48 animate-pulse rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#0e151b]"
+                className="h-44 w-full shrink-0 animate-pulse rounded-2xl border border-slate-200 bg-white p-5 sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)] dark:border-slate-800 dark:bg-[#0e151b]"
               />
             ))}
           </div>
         ) : loadError ? (
           <div
             role="alert"
-            className="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-rose-300 bg-rose-50 p-6 sm:flex-row sm:items-center dark:border-rose-500/35 dark:bg-rose-950/30"
+            className="mt-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-rose-300 bg-rose-50 p-6 sm:flex-row sm:items-center dark:border-rose-500/35 dark:bg-rose-950/30"
           >
             <p className="text-sm text-rose-800 dark:text-rose-200">
               {loadError}
@@ -276,7 +394,7 @@ export default function TestimonialsSection() {
             </button>
           </div>
         ) : testimonials.length === 0 ? (
-          <div className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#0e151b]">
+          <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-[#0e151b]">
             <p className="font-display text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100">
               Aún no hay reseñas publicadas
             </p>
@@ -303,59 +421,106 @@ export default function TestimonialsSection() {
             )}
           </div>
         ) : (
-          <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {testimonials.map((item) => {
-              const dateText = formatTestimonialDate(item.createdAt);
-              return (
-                <article
-                  key={item.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-[#0e151b]"
+          <div className="mt-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {averageNumeric !== null && averageRating && (
+                <div
+                  className="inline-flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2 dark:border-slate-800 dark:bg-[#0e151b]"
+                  aria-label={`Calificación promedio de ${averageRating} sobre 5 basada en ${testimonials.length} ${
+                    testimonials.length === 1
+                      ? 'reseña verificada'
+                      : 'reseñas verificadas'
+                  }`}
                 >
-                  <div>
-                    <div
-                      className="flex items-center justify-between gap-2"
-                      aria-label={`Calificación: ${item.rating} de 5 estrellas`}
-                    >
-                      <div className="flex items-center gap-1">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <Star
-                            key={star}
-                            className={`h-4 w-4 ${
-                              star <= item.rating
-                                ? 'fill-amber-400 text-amber-400'
-                                : 'text-slate-300 dark:text-slate-700'
-                            }`}
-                            aria-hidden="true"
-                          />
-                        ))}
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-display text-xl font-bold tabular-nums tracking-tight text-slate-900 dark:text-slate-100">
+                      {averageRating}
+                    </span>
+                    <Star
+                      className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400"
+                      aria-hidden="true"
+                    />
+                  </div>
+
+                  <span
+                    className="h-5 w-px bg-slate-200 dark:bg-slate-800"
+                    aria-hidden="true"
+                  />
+
+                  <div className="flex flex-col">
+                    <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-0.5" aria-hidden="true">
+                        {[1, 2, 3, 4, 5].map((starPos) => {
+                          const widthClass = getStarFillWidthClass(
+                            averageNumeric,
+                            starPos
+                          );
+                          return (
+                            <span
+                              key={starPos}
+                              className="relative inline-block h-3 w-3 shrink-0"
+                            >
+                              <Star className="h-3 w-3 text-slate-300 dark:text-slate-700" />
+                              {widthClass !== 'w-0' && (
+                                <span
+                                  className={`absolute inset-y-0 left-0 overflow-hidden ${widthClass}`}
+                                >
+                                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })}
                       </div>
-                      <span className="font-mono text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">
-                        {item.rating}.0
+                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        Calificación promedio
                       </span>
                     </div>
-
-                    <p className="mt-4 whitespace-pre-line break-words text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-                      &ldquo;{item.comment}&rdquo;
+                    <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                      Basado en {testimonials.length}{' '}
+                      {testimonials.length === 1
+                        ? 'reseña verificada'
+                        : 'reseñas verificadas'}
                     </p>
                   </div>
+                </div>
+              )}
 
-                  <div className="mt-5 border-t border-slate-200/80 pt-3.5 dark:border-slate-800">
-                    <p className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
-                      {item.clientName}
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      <span>{item.service}</span>
-                      {dateText && (
-                        <>
-                          <span aria-hidden="true"> · </span>
-                          <span>{dateText}</span>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                </article>
-              );
-            })}
+              {testimonials.length > 1 && (
+                <div className="ml-auto flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => scrollCarousel(-1)}
+                    disabled={!canScrollLeft}
+                    aria-label="Testimonios anteriores"
+                    className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-[#159DD7] hover:text-[#0D77A8] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB] dark:hover:text-[#08AFEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
+                  >
+                    <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollCarousel(1)}
+                    disabled={!canScrollRight}
+                    aria-label="Siguientes testimonios"
+                    className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition-colors hover:border-[#159DD7] hover:text-[#0D77A8] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB] dark:hover:text-[#08AFEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
+                  >
+                    <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div
+              ref={carouselRef}
+              onScroll={updateScrollButtons}
+              role="region"
+              aria-label="Carrusel de reseñas de clientes"
+              className="scrollbar-none mt-4 flex items-start gap-4 overflow-x-auto snap-x snap-mandatory pb-2 motion-safe:scroll-smooth"
+            >
+              {testimonials.map((item) => (
+                <TestimonialCard key={item.id} item={item} />
+              ))}
+            </div>
           </div>
         )}
       </div>
