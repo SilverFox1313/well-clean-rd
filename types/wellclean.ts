@@ -190,3 +190,21 @@ export interface ScheduleAvailabilityProvider {
   ): Promise<void>;
 }
 
+export type TestimonialStatus = 'pending' | 'approved' | 'rejected';
+
+export interface TestimonialRecord {
+  id: string;
+  createdAt: string;
+  clientName: string;
+  service: string;
+  rating: number;
+  comment: string;
+  status: TestimonialStatus;
+}
+
+export interface CreateTestimonialInput {
+  clientName: string;
+  service: string;
+  rating: number;
+  comment: string;
+}

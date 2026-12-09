@@ -62,16 +62,33 @@ CREATE TABLE IF NOT EXISTS public.rate_limits (
 CREATE INDEX IF NOT EXISTS idx_rate_limits_reset_at
   ON public.rate_limits (reset_at);
 
--- 5. Row Level Security (RLS)
+-- 5. Tabla de testimonios de clientes con moderación previa
+CREATE TABLE IF NOT EXISTS public.testimonials (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  client_name text NOT NULL CHECK (char_length(client_name) BETWEEN 2 AND 80),
+  service text NOT NULL CHECK (char_length(service) BETWEEN 2 AND 140),
+  rating integer NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment text NOT NULL CHECK (char_length(comment) BETWEEN 10 AND 600),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_testimonials_status_created
+  ON public.testimonials (status, created_at DESC);
+
+-- 6. Row Level Security (RLS)
 ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.blocked_days ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.blocked_slots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.rate_limits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.testimonials ENABLE ROW LEVEL SECURITY;
 
 -- Ninguna política para `anon` o `authenticated` sobre `appointments` ni `rate_limits`:
 -- los datos personales (PII) y buckets de rate limit solo son accesibles desde el servidor usando SUPABASE_SERVICE_ROLE_KEY.
 REVOKE ALL ON TABLE public.appointments FROM anon, authenticated;
 REVOKE ALL ON TABLE public.rate_limits FROM anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON TABLE public.testimonials FROM anon, authenticated;
+GRANT SELECT ON TABLE public.testimonials TO anon, authenticated;
 
 -- Lectura pública controlada únicamente de días y bloques horarios cerrados (sin PII)
 DROP POLICY IF EXISTS "public_read_blocked_days" ON public.blocked_days;
@@ -88,7 +105,15 @@ CREATE POLICY "public_read_blocked_slots"
   TO anon, authenticated
   USING (true);
 
--- 6. Función RPC pública segura que expone únicamente los IDs de horarios ocupados (sin PII)
+-- Lectura pública exclusiva de testimonios aprobados; envío y moderación pasan por rutas API autoritativas
+DROP POLICY IF EXISTS "public_read_approved_testimonials" ON public.testimonials;
+CREATE POLICY "public_read_approved_testimonials"
+  ON public.testimonials
+  FOR SELECT
+  TO anon, authenticated
+  USING (status = 'approved');
+
+-- 7. Función RPC pública segura que expone únicamente los IDs de horarios ocupados (sin PII)
 CREATE OR REPLACE FUNCTION public.get_booked_slot_ids()
 RETURNS TABLE (time_slot_id text)
 LANGUAGE sql
@@ -104,7 +129,7 @@ $$;
 REVOKE ALL ON FUNCTION public.get_booked_slot_ids() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_booked_slot_ids() TO anon, authenticated;
 
--- 7. Función RPC atómica para rate limiting distribuido (solo ejecutable por service_role)
+-- 8. Función RPC atómica para rate limiting distribuido (solo ejecutable por service_role)
 CREATE OR REPLACE FUNCTION public.consume_rate_limit(
   p_bucket_key text,
   p_max_attempts integer,

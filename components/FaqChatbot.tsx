@@ -94,7 +94,7 @@ function ChatbotConversationPanel({
             <div
               className={`max-w-[92%] sm:max-w-[90%] rounded-2xl px-3.5 py-2.5 md:px-4 md:py-3 text-xs sm:text-sm leading-relaxed ${
                 msg.sender === 'user'
-                  ? 'bg-cyan-700 text-white font-medium dark:bg-teal-500 dark:text-[#061312]'
+                  ? 'bg-[#159DD7] text-white font-medium dark:bg-[#159DD7] dark:text-white'
                   : 'border border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-800 dark:bg-[#091016] dark:text-slate-200'
               }`}
             >
@@ -104,7 +104,7 @@ function ChatbotConversationPanel({
                   href={whatsappSupportUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-2.5 inline-flex min-h-[38px] md:min-h-[40px] items-center gap-2 rounded-lg bg-cyan-700 px-3 py-1.5 md:px-3.5 md:py-2 text-xs font-semibold text-white transition-colors hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400"
+                  className="mt-2.5 inline-flex min-h-[38px] md:min-h-[40px] items-center gap-2 rounded-lg bg-[#159DD7] px-3 py-1.5 md:px-3.5 md:py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
                 >
                   <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Abrir WhatsApp ({BUSINESS_INFO.whatsappDisplay})</span>
@@ -131,7 +131,7 @@ function ChatbotConversationPanel({
         <div className="grid grid-cols-2 gap-2 sm:flex">
           <button
             type="submit"
-            className="inline-flex min-h-[42px] md:min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-cyan-700 px-2.5 sm:px-4 py-2 md:py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 whitespace-nowrap"
+            className="inline-flex min-h-[42px] md:min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-[#159DD7] px-2.5 sm:px-4 py-2 md:py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
           >
             <Send className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
             <span>Consultar</span>
@@ -141,10 +141,10 @@ function ChatbotConversationPanel({
             href={whatsappSupportUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[42px] md:min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2 sm:px-4 py-2 md:py-2.5 text-xs sm:text-sm font-medium text-slate-900 transition-colors hover:border-cyan-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80 whitespace-nowrap"
+            className="inline-flex min-h-[42px] md:min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2 sm:px-4 py-2 md:py-2.5 text-xs sm:text-sm font-medium text-slate-900 transition-colors hover:border-[#159DD7] hover:bg-slate-50 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB]/55 dark:hover:bg-slate-700/80 whitespace-nowrap"
           >
             <MessageCircle
-              className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-cyan-700 dark:text-cyan-400"
+              className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-[#0D77A8] dark:text-[#08AFEB]"
               aria-hidden="true"
             />
             <span>Atención directa</span>
@@ -288,7 +288,7 @@ export default function FaqChatbot() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-5 md:gap-8 lg:grid-cols-12 lg:items-start">
             <div className="lg:col-span-5">
-              <p className="text-xs sm:text-sm font-medium text-cyan-700 dark:text-cyan-400">
+              <p className="text-xs sm:text-sm font-medium text-[#0D77A8] dark:text-[#08AFEB]">
                 Preguntas Frecuentes · Respuesta Instantánea
               </p>
               <h2 className="mt-1.5 md:mt-2 font-display text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 text-balance">
@@ -339,10 +339,10 @@ export default function FaqChatbot() {
           onClick={() => setDrawerOpen((prev) => !prev)}
           aria-expanded={drawerOpen}
           aria-label="Abrir asistente de preguntas frecuentes"
-          className="inline-flex h-11 sm:h-12 items-center gap-2 rounded-full border border-cyan-600/40 bg-white/95 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-slate-900 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:border-cyan-700 hover:bg-slate-50 dark:border-cyan-500/30 dark:bg-[#131d26]/95 dark:text-slate-100 dark:shadow-black/50 dark:hover:border-cyan-400/60 dark:hover:bg-slate-700/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400"
+          className="inline-flex h-11 sm:h-12 items-center gap-2 rounded-full border border-[#159DD7]/40 bg-white/95 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-slate-900 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:border-[#1085BC] hover:bg-slate-50 dark:border-[#08AFEB]/35 dark:bg-[#131d26]/95 dark:text-slate-100 dark:shadow-black/50 dark:hover:border-[#08AFEB]/60 dark:hover:bg-slate-700/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
         >
           <HelpCircle
-            className="h-4 w-4 text-cyan-700 dark:text-cyan-400"
+            className="h-4 w-4 text-[#0D77A8] dark:text-[#08AFEB]"
             aria-hidden="true"
           />
           <span>FAQ Rápido</span>

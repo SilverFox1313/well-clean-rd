@@ -4,12 +4,14 @@ import type {
   ServiceItem,
 } from '@/types/wellclean';
 
+export const INSTAGRAM_URL = 'https://instagram.com/well.cleanrd';
+
 export const BUSINESS_INFO = {
   brandName: 'Well Clean RD',
   city: 'Santo Domingo, República Dominicana',
   whatsappDisplay: '829-433-1111',
   whatsappInternational: '18294331111',
-  instagramUrl: 'https://instagram.com/well.cleanrd',
+  instagramUrl: INSTAGRAM_URL,
   instagramHandle: '@well.cleanrd',
   currencyCode: 'RD$',
   schedule: {

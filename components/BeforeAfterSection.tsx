@@ -194,7 +194,7 @@ export default function BeforeAfterSection({
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-2 max-w-2xl">
-          <p className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-cyan-700 dark:text-cyan-400">
+          <p className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#0D77A8] dark:text-[#08AFEB]">
             <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Resultados Reales · Antes y Después</span>
           </p>
@@ -283,14 +283,14 @@ export default function BeforeAfterSection({
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold shadow-md backdrop-blur-md ${
                         currentMode === 'after'
-                          ? 'bg-cyan-700 text-white dark:bg-teal-500 dark:text-[#061312]'
+                          ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
                           : 'bg-amber-500 text-slate-950 dark:bg-amber-400 dark:text-slate-950'
                       }`}
                     >
                       <span
                         className={`h-2 w-2 rounded-full ${
                           currentMode === 'after'
-                            ? 'bg-white dark:bg-[#061312]'
+                            ? 'bg-white'
                             : 'bg-slate-950'
                         }`}
                       />
@@ -323,7 +323,7 @@ export default function BeforeAfterSection({
                       onClick={() => toggleState(item.id, 'after')}
                       className={`min-h-[36px] rounded-lg px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
                         currentMode === 'after'
-                          ? 'bg-cyan-700 text-white dark:bg-teal-500 dark:text-[#061312]'
+                          ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
                           : 'text-white/85 hover:text-white'
                       }`}
                     >
@@ -336,7 +336,7 @@ export default function BeforeAfterSection({
                 <div className="flex flex-1 flex-col justify-between p-5 sm:p-6">
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-cyan-700 dark:text-cyan-400">
+                      <span className="text-xs font-medium text-[#0D77A8] dark:text-[#08AFEB]">
                         {serviceItem.name}
                       </span>
                       {serviceItem.confirmedPrice !== null && (
@@ -359,7 +359,7 @@ export default function BeforeAfterSection({
                       {item.highlights.map((hl) => (
                         <li key={hl} className="flex items-center gap-2">
                           <CheckCircle2
-                            className="h-4 w-4 shrink-0 text-cyan-600 dark:text-teal-400"
+                            className="h-4 w-4 shrink-0 text-[#159DD7] dark:text-[#08AFEB]"
                             aria-hidden="true"
                           />
                           <span>{hl}</span>
@@ -388,7 +388,7 @@ export default function BeforeAfterSection({
                             onChange={(e) =>
                               updateCardSize(item.id, e.target.value)
                             }
-                            className="mt-1 min-h-[38px] w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700 dark:bg-[#0e151b] dark:text-slate-100 dark:focus:border-cyan-400 dark:focus:ring-cyan-400/25"
+                            className="mt-1 min-h-[38px] w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-[#159DD7] focus:outline-none focus:ring-2 focus:ring-[#159DD7]/20 dark:border-slate-700 dark:bg-[#0e151b] dark:text-slate-100 dark:focus:border-[#08AFEB] dark:focus:ring-[#08AFEB]/25"
                           >
                             {serviceItem.sizeOptions.map((opt) => (
                               <option key={opt.id} value={opt.id}>
@@ -451,7 +451,7 @@ export default function BeforeAfterSection({
                             </span>
                           )}
                         </div>
-                        <span className="font-mono text-sm sm:text-base font-bold tabular-nums text-cyan-800 dark:text-cyan-300">
+                        <span className="font-mono text-sm sm:text-base font-bold tabular-nums text-[#0D77A8] dark:text-[#08AFEB]">
                           {cardCalculation.estimatedDisplay}
                         </span>
                       </div>
@@ -471,7 +471,7 @@ export default function BeforeAfterSection({
                             quantity: cardCfg.quantity,
                           })
                         }
-                        className="inline-flex min-h-[44px] w-full sm:w-1/2 items-center justify-center gap-1.5 rounded-xl bg-cyan-700 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] whitespace-nowrap"
+                        className="inline-flex min-h-[44px] w-full sm:w-1/2 items-center justify-center gap-1.5 rounded-xl bg-[#159DD7] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
                       >
                         <span>Cotizar / Agendar</span>
                         <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -481,7 +481,7 @@ export default function BeforeAfterSection({
                         href={whatsappUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] w-full sm:w-1/2 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-800 transition-colors hover:border-cyan-600 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 whitespace-nowrap"
+                        className="inline-flex min-h-[44px] w-full sm:w-1/2 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs sm:text-sm font-medium text-slate-800 transition-colors hover:border-[#159DD7] dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB]/60 whitespace-nowrap"
                       >
                         <MessageCircle
                           className="h-4 w-4 shrink-0 text-[#25D366]"
@@ -513,7 +513,7 @@ export default function BeforeAfterSection({
             </div>
             <a
               href="#cotizador"
-              className="mt-2 sm:mt-0 inline-flex items-center gap-1 text-xs font-semibold text-cyan-700 hover:underline dark:text-cyan-400 whitespace-nowrap"
+              className="mt-2 sm:mt-0 inline-flex items-center gap-1 text-xs font-semibold text-[#0D77A8] hover:underline dark:text-[#08AFEB] whitespace-nowrap"
             >
               <span>Ver los {SERVICES_CATALOG.length} servicios en el cotizador</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -532,10 +532,10 @@ export default function BeforeAfterSection({
                     quantity: 1,
                   })
                 }
-                className="group flex min-h-[58px] items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left transition-colors hover:border-cyan-600 hover:bg-cyan-50/60 dark:border-slate-800 dark:bg-[#080d12] dark:hover:border-cyan-400/50 dark:hover:bg-[#131d26]"
+                className="group flex min-h-[58px] items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left transition-colors hover:border-[#159DD7] hover:bg-sky-50/70 dark:border-slate-800 dark:bg-[#080d12] dark:hover:border-[#08AFEB]/50 dark:hover:bg-[#131d26]"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-display text-xs sm:text-sm font-semibold text-slate-900 group-hover:text-cyan-800 dark:text-slate-100 dark:group-hover:text-cyan-300">
+                  <p className="truncate font-display text-xs sm:text-sm font-semibold text-slate-900 group-hover:text-[#0D77A8] dark:text-slate-100 dark:group-hover:text-[#08AFEB]">
                     {service.name}
                   </p>
                   <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
@@ -543,7 +543,7 @@ export default function BeforeAfterSection({
                   </p>
                 </div>
                 <ArrowRight
-                  className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-cyan-700 dark:text-slate-500 dark:group-hover:text-cyan-400"
+                  className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#0D77A8] dark:text-slate-500 dark:group-hover:text-[#08AFEB]"
                   aria-hidden="true"
                 />
               </button>

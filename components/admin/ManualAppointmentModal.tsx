@@ -525,7 +525,7 @@ function ManualAppointmentModalForm({
             <button
               type="submit"
               disabled={submitting || !activeDayObj || activeDayObj.isClosedDay}
-              className="min-h-[44px] rounded-xl bg-cyan-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 disabled:opacity-60"
+              className="min-h-[44px] rounded-xl bg-[#159DD7] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] disabled:opacity-60"
             >
               {submitting ? 'Guardando...' : 'Guardar cita y bloquear horario'}
             </button>

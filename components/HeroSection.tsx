@@ -5,11 +5,12 @@ import {
   ArrowRight,
   CalendarDays,
   Clock,
+  Instagram,
   MessageCircle,
   Timer,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { BUSINESS_INFO } from '@/data/wellclean-config';
+import { BUSINESS_INFO, INSTAGRAM_URL } from '@/data/wellclean-config';
 import { buildWhatsAppUrl } from '@/lib/quote-logic';
 import heroLivingImg from '@/src/assets/images/hero_well_clean_living_1796065407632.jpg';
 
@@ -33,7 +34,7 @@ export default function HeroSection() {
             className="flex flex-col justify-between lg:col-span-6"
           >
             <div>
-              <p className="mb-3 text-xs sm:text-sm font-medium text-cyan-700 dark:text-cyan-400">
+              <p className="mb-3 text-xs sm:text-sm font-medium text-[#0D77A8] dark:text-[#08AFEB]">
                 Santo Domingo, RD · Limpiezas Profundas e Higienización
               </p>
 
@@ -50,13 +51,16 @@ export default function HeroSection() {
                 post-remodelación y Airbnb.
               </p>
 
-              {/* Acciones principales optimizadas para pulgar */}
-              <div data-faq-avoid="true" className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+              {/* Acciones principales en una sola fila en escritorio */}
+              <div
+                data-faq-avoid="true"
+                className="mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3"
+              >
                 <a
                   href="#cotizador"
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-cyan-700 px-6 py-3 text-sm sm:text-base font-semibold text-white transition-colors duration-150 hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-300"
+                  className="inline-flex min-h-[46px] sm:min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-4 sm:px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
                 >
-                  <span>Cotizar y agendar servicio</span>
+                  <span>Cotizar servicio</span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </a>
 
@@ -64,13 +68,26 @@ export default function HeroSection() {
                   href={directWhatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm sm:text-base font-medium text-slate-900 transition-colors duration-150 hover:border-slate-400 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80 active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-cyan-400"
+                  className="inline-flex min-h-[46px] sm:min-h-[48px] flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 sm:px-4.5 py-2.5 text-sm font-medium text-slate-900 transition-colors duration-150 hover:border-slate-400 hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB]/55 dark:hover:bg-slate-700/80 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
                 >
                   <MessageCircle
-                    className="h-5 w-5 shrink-0 text-[#25D366]"
+                    className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-[#25D366]"
                     aria-hidden="true"
                   />
                   <span>WhatsApp</span>
+                </a>
+
+                <a
+                  href={INSTAGRAM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[46px] sm:min-h-[48px] flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 sm:px-4.5 py-2.5 text-sm font-medium text-slate-900 transition-colors duration-150 hover:border-pink-500/40 hover:bg-pink-50/50 hover:text-pink-700 active:scale-[0.98] dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-pink-400/50 dark:hover:bg-slate-700/80 dark:hover:text-pink-300 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
+                >
+                  <Instagram
+                    className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-[#E4405F]"
+                    aria-hidden="true"
+                  />
+                  <span>Instagram</span>
                 </a>
               </div>
             </div>
@@ -109,7 +126,7 @@ export default function HeroSection() {
         <div className="mt-10 grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800 md:hidden">
           <div className="flex flex-col items-center justify-center bg-white px-2 py-3.5 text-center sm:items-start sm:p-5 sm:text-left dark:bg-[#0e151b]">
             <CalendarDays
-              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-cyan-700 dark:text-cyan-400"
+              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-[#0D77A8] dark:text-[#08AFEB]"
               aria-hidden="true"
             />
             <p className="mt-2 text-xs sm:text-sm font-semibold leading-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
@@ -122,7 +139,7 @@ export default function HeroSection() {
 
           <div className="flex flex-col items-center justify-center bg-white px-2 py-3.5 text-center sm:items-start sm:p-5 sm:text-left dark:bg-[#0e151b]">
             <Clock
-              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-cyan-700 dark:text-cyan-400"
+              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-[#0D77A8] dark:text-[#08AFEB]"
               aria-hidden="true"
             />
             <p className="mt-2 text-xs sm:text-sm font-semibold leading-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">
@@ -135,7 +152,7 @@ export default function HeroSection() {
 
           <div className="flex flex-col items-center justify-center bg-white px-2 py-3.5 text-center sm:items-start sm:p-5 sm:text-left dark:bg-[#0e151b]">
             <Timer
-              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-cyan-700 dark:text-cyan-400"
+              className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-[#0D77A8] dark:text-[#08AFEB]"
               aria-hidden="true"
             />
             <p className="mt-2 text-xs sm:text-sm font-semibold leading-tight text-slate-900 dark:text-slate-100 whitespace-nowrap">

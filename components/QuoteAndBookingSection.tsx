@@ -436,7 +436,7 @@ export default function QuoteAndBookingSection({
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
-          <p className="text-xs sm:text-sm font-medium text-cyan-700 dark:text-cyan-400">
+          <p className="text-xs sm:text-sm font-medium text-[#0D77A8] dark:text-[#08AFEB]">
             Cotizador y Agenda
           </p>
           <h2 className="mt-1 md:mt-2 font-display text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 text-balance">
@@ -923,8 +923,8 @@ export default function QuoteAndBookingSection({
                               day.isClosedDay
                                 ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-800 dark:bg-[#080d12] dark:text-slate-600'
                                 : isSelected
-                                ? 'border-cyan-700 bg-cyan-700 text-white shadow-sm dark:border-teal-400 dark:bg-teal-500 dark:text-[#061312]'
-                                : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-cyan-600 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80'
+                                ? 'border-[#159DD7] bg-[#159DD7] text-white shadow-sm dark:border-[#08AFEB] dark:bg-[#159DD7] dark:text-white'
+                                : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-[#159DD7] dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB]/60 dark:hover:bg-slate-700/80'
                             }`}
                           >
                             <span
@@ -932,7 +932,7 @@ export default function QuoteAndBookingSection({
                                 day.isClosedDay
                                   ? 'text-slate-400 dark:text-slate-600'
                                   : isSelected
-                                  ? 'text-white/90 dark:text-[#061312]'
+                                  ? 'text-white/90'
                                   : 'text-slate-500 dark:text-slate-400'
                               }`}
                             >
@@ -946,7 +946,7 @@ export default function QuoteAndBookingSection({
                                 day.isClosedDay
                                   ? 'text-slate-400 dark:text-slate-600'
                                   : isSelected
-                                  ? 'text-white/85 dark:text-[#061312]/80'
+                                  ? 'text-white/85'
                                   : 'text-slate-500 dark:text-slate-400'
                               }`}
                             >
@@ -1013,8 +1013,8 @@ export default function QuoteAndBookingSection({
                               !slot.isAvailable
                                 ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-800 dark:bg-[#080d12] dark:text-slate-600'
                                 : isSelected
-                                ? 'border-cyan-700 bg-cyan-700 text-white shadow-sm dark:border-teal-400 dark:bg-teal-500 dark:text-[#061312]'
-                                : 'border-slate-200 bg-slate-50 text-slate-900 hover:border-cyan-600 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80'
+                                ? 'border-[#159DD7] bg-[#159DD7] text-white shadow-sm dark:border-[#08AFEB] dark:bg-[#159DD7] dark:text-white'
+                                : 'border-slate-200 bg-slate-50 text-slate-900 hover:border-[#159DD7] dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB]/60 dark:hover:bg-slate-700/80'
                             }`}
                           >
                             <span className="font-mono text-xs md:text-sm font-semibold tabular-nums whitespace-nowrap">
@@ -1040,9 +1040,9 @@ export default function QuoteAndBookingSection({
 
           {/* Columna derecha: Resumen de cotización y envío a WhatsApp */}
           <aside className="lg:col-span-5">
-            <div className="rounded-2xl border border-cyan-600/35 bg-white p-4 md:p-7 shadow-sm dark:shadow-none dark:border-cyan-500/25 dark:bg-[#0e151b]">
+            <div className="rounded-2xl border border-[#159DD7]/35 bg-white p-4 md:p-7 shadow-sm dark:shadow-none dark:border-[#08AFEB]/30 dark:bg-[#0e151b]">
               <div className="border-b border-slate-200 pb-3 md:pb-4 dark:border-slate-800">
-                <p className="text-xs font-medium text-cyan-700 dark:text-cyan-400">
+                <p className="text-xs font-medium text-[#0D77A8] dark:text-[#08AFEB]">
                   Resumen de Solicitud
                 </p>
                 <h3 className="mt-1 font-display text-lg md:text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -1120,7 +1120,7 @@ export default function QuoteAndBookingSection({
                   <dt className="text-xs text-slate-600 dark:text-slate-400">
                     Estimado referencial
                   </dt>
-                  <dd className="mt-0.5 md:mt-1 font-display text-xl md:text-2xl font-bold text-cyan-800 dark:text-cyan-300">
+                  <dd className="mt-0.5 md:mt-1 font-display text-xl md:text-2xl font-bold text-[#0D77A8] dark:text-[#08AFEB]">
                     {calculation.estimatedDisplay}
                   </dd>
                 </div>
@@ -1214,7 +1214,7 @@ export default function QuoteAndBookingSection({
                   onClick={() => {
                     void handleRegisterBooking();
                   }}
-                  className="inline-flex min-h-[48px] md:min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-cyan-700 px-4 md:px-5 py-2.5 md:py-3 text-sm md:text-base font-semibold text-white transition-colors duration-150 hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-300"
+                  className="inline-flex min-h-[48px] md:min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-4 md:px-5 py-2.5 md:py-3 text-sm md:text-base font-semibold text-white transition-colors duration-150 hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] disabled:opacity-60 dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
                 >
                   <Check className="h-5 w-5 shrink-0" aria-hidden="true" />
                   <span className="text-center leading-snug">
@@ -1229,14 +1229,14 @@ export default function QuoteAndBookingSection({
                 {bookingFeedback && confirmedWhatsappUrl && (
                   <div
                     role="status"
-                    className="mt-3 space-y-3 rounded-xl border border-cyan-600/35 bg-cyan-50 p-4 text-xs leading-relaxed text-cyan-950 dark:border-cyan-500/35 dark:bg-cyan-950/40 dark:text-cyan-100"
+                    className="mt-3 space-y-3 rounded-xl border border-[#159DD7]/35 bg-sky-50 p-4 text-xs leading-relaxed text-slate-900 dark:border-[#08AFEB]/35 dark:bg-sky-950/35 dark:text-sky-100"
                   >
                     <p>{bookingFeedback}</p>
                     <a
                       href={confirmedWhatsappUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cyan-800 dark:bg-teal-400 dark:text-[#061312] dark:hover:bg-teal-300"
+                      className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
                     >
                       <MessageCircle className="h-4 w-4 shrink-0 text-[#25D366]" aria-hidden="true" />
                       <span className="text-center">Abrir WhatsApp ({BUSINESS_INFO.whatsappDisplay})</span>
@@ -1249,7 +1249,7 @@ export default function QuoteAndBookingSection({
                     href={whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-2.5 inline-flex min-h-[42px] md:min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 md:py-2.5 text-xs sm:text-sm font-medium text-slate-800 transition-colors hover:border-cyan-600 hover:text-cyan-800 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80"
+                    className="mt-2.5 inline-flex min-h-[42px] md:min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 md:py-2.5 text-xs sm:text-sm font-medium text-slate-800 transition-colors hover:border-[#159DD7] hover:text-[#0D77A8] dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB]/55 dark:hover:bg-slate-700/80"
                   >
                     <MessageCircle className="h-4 w-4 shrink-0 text-[#25D366]" aria-hidden="true" />
                     <span className="text-center leading-snug">Solo consultar por WhatsApp (sin apartar horario)</span>

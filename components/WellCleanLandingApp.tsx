@@ -8,6 +8,7 @@ import HeroSection from '@/components/HeroSection';
 import BeforeAfterSection, {
   type QuickQuotePayload,
 } from '@/components/BeforeAfterSection';
+import TestimonialsSection from '@/components/TestimonialsSection';
 import CoverageSection from '@/components/CoverageSection';
 import QuoteAndBookingSection from '@/components/QuoteAndBookingSection';
 import FaqChatbot from '@/components/FaqChatbot';
@@ -86,6 +87,7 @@ export default function WellCleanLandingApp() {
           userBookingDraft={userBookingDraft}
           onApplyQuickQuote={handleApplyQuickQuote}
         />
+        <TestimonialsSection />
         <CoverageSection
           selectedZoneId={quoteSelection.zoneId}
           onSelectZoneForQuote={handleSelectZoneFromCoverage}

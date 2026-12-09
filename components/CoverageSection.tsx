@@ -150,8 +150,8 @@ export default function CoverageSection({
     const isActive = activeZone.id === zoneId;
     if (isPrimary) {
       return isActive
-        ? 'fill-cyan-700 stroke-cyan-900 dark:fill-teal-400 dark:stroke-white'
-        : 'fill-cyan-600 stroke-cyan-800 hover:fill-cyan-700 dark:fill-teal-500 dark:stroke-teal-200 dark:hover:fill-teal-400';
+        ? 'fill-[#1085BC] stroke-[#0C70A1] dark:fill-[#08AFEB] dark:stroke-white'
+        : 'fill-[#159DD7] stroke-[#1085BC] hover:fill-[#1085BC] dark:fill-[#159DD7] dark:stroke-[#08AFEB] dark:hover:fill-[#1085BC]';
     }
     return isActive
       ? 'fill-amber-500 stroke-amber-800 dark:fill-amber-300 dark:stroke-white'
@@ -170,7 +170,7 @@ export default function CoverageSection({
         {/* Encabezado alineado a la izquierda */}
         <div className="flex flex-col gap-3 md:gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
-            <p className="text-xs sm:text-sm font-medium text-cyan-700 dark:text-cyan-400">
+            <p className="text-xs sm:text-sm font-medium text-[#0D77A8] dark:text-[#08AFEB]">
               Cobertura Geográfica
             </p>
             <h2 className="mt-1 md:mt-1.5 font-display text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 text-balance">
@@ -187,7 +187,7 @@ export default function CoverageSection({
             <div className="flex items-center gap-1.5 md:gap-2">
               <span
                 aria-hidden="true"
-                className="h-2.5 w-2.5 md:h-3 md:w-3 rounded-sm bg-cyan-600 dark:bg-teal-400"
+                className="h-2.5 w-2.5 md:h-3 md:w-3 rounded-sm bg-[#159DD7] dark:bg-[#159DD7]"
               />
               <span>Cobertura base sin costo adicional</span>
             </div>
@@ -522,7 +522,7 @@ export default function CoverageSection({
                         textAnchor="middle"
                         className={`pointer-events-none text-[10.5px] font-semibold ${
                           item.isPrimary
-                            ? 'fill-white dark:fill-[#061312]'
+                            ? 'fill-white'
                             : 'fill-slate-900 dark:fill-slate-950'
                         }`}
                       >
@@ -544,7 +544,7 @@ export default function CoverageSection({
                     className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
                       activeZone.hasExtraTransferFee
                         ? 'text-amber-600 dark:text-amber-300'
-                        : 'text-cyan-700 dark:text-cyan-400'
+                        : 'text-[#0D77A8] dark:text-[#08AFEB]'
                     }`}
                     aria-hidden="true"
                   />
@@ -556,7 +556,7 @@ export default function CoverageSection({
                   className={`mt-0.5 pl-5 text-xs font-medium leading-snug ${
                     activeZone.hasExtraTransferFee
                       ? 'text-amber-700 dark:text-amber-300'
-                      : 'text-cyan-700 dark:text-cyan-300'
+                      : 'text-[#0D77A8] dark:text-[#08AFEB]'
                   }`}
                 >
                   {activeZone.hasExtraTransferFee
@@ -568,7 +568,7 @@ export default function CoverageSection({
               <button
                 type="button"
                 onClick={() => handleChooseZone(activeZone.id)}
-                className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-cyan-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-300"
+                className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#159DD7] px-3.5 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
               >
                 <span>Cotizar</span>
                 <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -583,7 +583,7 @@ export default function CoverageSection({
                 className={`h-4 w-4 shrink-0 ${
                   activeZone.hasExtraTransferFee
                     ? 'text-amber-600 dark:text-amber-300'
-                    : 'text-cyan-700 dark:text-cyan-400'
+                    : 'text-[#0D77A8] dark:text-[#08AFEB]'
                 }`}
                 aria-hidden="true"
               />
@@ -591,7 +591,7 @@ export default function CoverageSection({
                 className={
                   activeZone.hasExtraTransferFee
                     ? 'text-amber-700 dark:text-amber-300'
-                    : 'text-cyan-700 dark:text-cyan-300'
+                    : 'text-[#0D77A8] dark:text-[#08AFEB]'
                 }
               >
                 {activeZone.hasExtraTransferFee
@@ -624,7 +624,7 @@ export default function CoverageSection({
             <button
               type="button"
               onClick={() => handleChooseZone(activeZone.id)}
-              className="mt-6 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-cyan-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 dark:focus-visible:ring-teal-300"
+              className="mt-6 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
             >
               <span>Seleccionar en el cotizador</span>
               <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />

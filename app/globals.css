@@ -8,6 +8,11 @@
     --font-display: var(--font-plus-jakarta), system-ui, sans-serif;
     --font-sans: var(--font-dm-sans), system-ui, sans-serif;
     --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+    --brand-blue: #159DD7;
+    --brand-blue-hover: #1085BC;
+    --brand-blue-active: #0C70A1;
+    --brand-blue-light: #08AFEB;
+    --brand-blue-text: #0D77A8;
   }
 
   html {

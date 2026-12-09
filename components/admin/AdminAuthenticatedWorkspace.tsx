@@ -4,13 +4,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
   Lock,
   LogOut,
   MessageCircle,
   Plus,
+  Star,
+  Trash2,
   Unlock,
+  XCircle,
 } from 'lucide-react';
 import { BUSINESS_INFO } from '@/data/wellclean-config';
 import {
@@ -18,6 +22,13 @@ import {
   AvailabilityConflictError,
   localAvailabilityService,
 } from '@/lib/availability-service';
+import {
+  TESTIMONIALS_UPDATED_EVENT,
+  TestimonialServiceError,
+  deleteAdminTestimonial,
+  getAdminTestimonials,
+  updateAdminTestimonialStatus,
+} from '@/lib/testimonials-service';
 import {
   buildClientWhatsAppUrl,
   formatIsoDateShort,
@@ -28,17 +39,26 @@ import {
 import type {
   AppointmentRecord,
   AppointmentStatus,
+  TestimonialRecord,
+  TestimonialStatus,
 } from '@/types/wellclean';
 import ManualAppointmentModal from '@/components/admin/ManualAppointmentModal';
 import ThemeToggle from '@/components/ThemeToggle';
 
-type AdminTab = 'disponibilidad' | 'citas';
+type AdminTab = 'disponibilidad' | 'citas' | 'testimonios';
 type AppointmentFilter = 'hoy' | 'proximas' | 'todas';
+type TestimonialFilter = 'pending' | 'approved' | 'rejected' | 'all';
 
 const STATUS_LABELS: Record<AppointmentStatus, string> = {
   pendiente: 'Pendiente',
   confirmada: 'Confirmada',
   cancelada: 'Cancelada',
+};
+
+const TESTIMONIAL_STATUS_LABELS: Record<TestimonialStatus, string> = {
+  pending: 'Pendiente de revisión',
+  approved: 'Aprobado',
+  rejected: 'Rechazado',
 };
 
 const SOURCE_LABELS: Record<AppointmentRecord['source'], string> = {
@@ -61,6 +81,8 @@ export default function AdminAuthenticatedWorkspace({
   const [weekOffset, setWeekOffset] = useState<number>(0);
   const [appointmentFilter, setAppointmentFilter] =
     useState<AppointmentFilter>('proximas');
+  const [testimonialFilter, setTestimonialFilter] =
+    useState<TestimonialFilter>('pending');
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
 
   const [manualBlockedSlots, setManualBlockedSlots] = useState<string[]>([]);
@@ -69,10 +91,31 @@ export default function AdminAuthenticatedWorkspace({
   );
   const [blockedDays, setBlockedDays] = useState<string[]>([]);
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
+  const [testimonials, setTestimonials] = useState<TestimonialRecord[]>([]);
+  const [busyTestimonialId, setBusyTestimonialId] = useState<string | null>(
+    null
+  );
   const [storageMode, setStorageMode] = useState<'supabase' | 'local'>('local');
   const [adminActionError, setAdminActionError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const lastFocusSyncRef = useRef<number>(0);
+
+  const loadTestimonialsData = useCallback(async () => {
+    try {
+      const res = await getAdminTestimonials();
+      setTestimonials(res.testimonials);
+    } catch (err) {
+      if (err instanceof TestimonialServiceError && err.statusCode === 401) {
+        onSessionExpired('Tu sesión expiró. Ingresa nuevamente.');
+        return;
+      }
+      setAdminActionError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudieron cargar los testimonios.'
+      );
+    }
+  }, [onSessionExpired]);
 
   const loadAvailabilityData = useCallback(async () => {
     try {
@@ -108,11 +151,18 @@ export default function AdminAuthenticatedWorkspace({
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
-      if (active) void loadAvailabilityData();
+      if (active) {
+        void loadAvailabilityData();
+        void loadTestimonialsData();
+      }
     });
 
     const handleSync = () => {
       void loadAvailabilityData();
+    };
+
+    const handleTestimonialsSync = () => {
+      void loadTestimonialsData();
     };
 
     const handleFocusSync = () => {
@@ -121,6 +171,7 @@ export default function AdminAuthenticatedWorkspace({
       lastFocusSyncRef.current = now;
       setNowMs(now);
       void loadAvailabilityData();
+      void loadTestimonialsData();
     };
 
     const timer = window.setInterval(() => {
@@ -128,16 +179,24 @@ export default function AdminAuthenticatedWorkspace({
     }, 60_000);
 
     window.addEventListener(AVAILABILITY_UPDATED_EVENT, handleSync);
+    window.addEventListener(
+      TESTIMONIALS_UPDATED_EVENT,
+      handleTestimonialsSync
+    );
     window.addEventListener('storage', handleSync);
     window.addEventListener('focus', handleFocusSync);
     return () => {
       active = false;
       window.clearInterval(timer);
       window.removeEventListener(AVAILABILITY_UPDATED_EVENT, handleSync);
+      window.removeEventListener(
+        TESTIMONIALS_UPDATED_EVENT,
+        handleTestimonialsSync
+      );
       window.removeEventListener('storage', handleSync);
       window.removeEventListener('focus', handleFocusSync);
     };
-  }, [loadAvailabilityData]);
+  }, [loadAvailabilityData, loadTestimonialsData]);
 
   const weekData = useMemo(
     () => generateWeekDays(new Date(nowMs), weekOffset, blockedDays),
@@ -160,6 +219,23 @@ export default function AdminAuthenticatedWorkspace({
     }
     return appointments;
   }, [appointments, appointmentFilter, todayIso]);
+
+  const testimonialCounts = useMemo(() => {
+    const pending = testimonials.filter((t) => t.status === 'pending').length;
+    const approved = testimonials.filter((t) => t.status === 'approved').length;
+    const rejected = testimonials.filter((t) => t.status === 'rejected').length;
+    return {
+      pending,
+      approved,
+      rejected,
+      all: testimonials.length,
+    };
+  }, [testimonials]);
+
+  const filteredTestimonials = useMemo(() => {
+    if (testimonialFilter === 'all') return testimonials;
+    return testimonials.filter((t) => t.status === testimonialFilter);
+  }, [testimonials, testimonialFilter]);
 
   const metrics = useMemo(() => {
     const activeCount = appointments.filter(
@@ -260,6 +336,53 @@ export default function AdminAuthenticatedWorkspace({
     setActiveTab('citas');
   };
 
+  const handleModerateTestimonial = async (
+    testimonialId: string,
+    status: TestimonialStatus
+  ) => {
+    setAdminActionError(null);
+    setBusyTestimonialId(testimonialId);
+    try {
+      const updated = await updateAdminTestimonialStatus(testimonialId, status);
+      setTestimonials((prev) =>
+        prev.map((item) => (item.id === testimonialId ? updated : item))
+      );
+    } catch (err) {
+      if (err instanceof TestimonialServiceError && err.statusCode === 401) {
+        onSessionExpired('Tu sesión expiró. Ingresa nuevamente.');
+        return;
+      }
+      setAdminActionError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo actualizar el testimonio.'
+      );
+    } finally {
+      setBusyTestimonialId(null);
+    }
+  };
+
+  const handleDeleteTestimonial = async (testimonialId: string) => {
+    setAdminActionError(null);
+    setBusyTestimonialId(testimonialId);
+    try {
+      await deleteAdminTestimonial(testimonialId);
+      setTestimonials((prev) => prev.filter((item) => item.id !== testimonialId));
+    } catch (err) {
+      if (err instanceof TestimonialServiceError && err.statusCode === 401) {
+        onSessionExpired('Tu sesión expiró. Ingresa nuevamente.');
+        return;
+      }
+      setAdminActionError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo eliminar el testimonio.'
+      );
+    } finally {
+      setBusyTestimonialId(null);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#06090c] dark:text-slate-100 transition-colors duration-150">
       {/* Top Bar de administración (contrato 3 zonas) */}
@@ -278,7 +401,7 @@ export default function AdminAuthenticatedWorkspace({
               onClick={() => setActiveTab('disponibilidad')}
               className={`whitespace-nowrap shrink-0 transition-colors ${
                 activeTab === 'disponibilidad'
-                  ? 'text-cyan-700 font-semibold dark:text-cyan-300'
+                  ? 'text-[#0D77A8] font-semibold dark:text-[#08AFEB]'
                   : 'hover:text-slate-950 dark:hover:text-slate-100'
               }`}
             >
@@ -289,11 +412,22 @@ export default function AdminAuthenticatedWorkspace({
               onClick={() => setActiveTab('citas')}
               className={`whitespace-nowrap shrink-0 transition-colors ${
                 activeTab === 'citas'
-                  ? 'text-cyan-700 font-semibold dark:text-cyan-300'
+                  ? 'text-[#0D77A8] font-semibold dark:text-[#08AFEB]'
                   : 'hover:text-slate-950 dark:hover:text-slate-100'
               }`}
             >
               Citas ({metrics.activeCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('testimonios')}
+              className={`whitespace-nowrap shrink-0 transition-colors ${
+                activeTab === 'testimonios'
+                  ? 'text-[#0D77A8] font-semibold dark:text-[#08AFEB]'
+                  : 'hover:text-slate-950 dark:hover:text-slate-100'
+              }`}
+            >
+              Testimonios ({testimonialCounts.pending} pend.)
             </button>
             <Link
               href="/"
@@ -322,7 +456,7 @@ export default function AdminAuthenticatedWorkspace({
         {/* Encabezado y botón principal Registrar cita manual */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-medium text-cyan-700 dark:text-cyan-400">
+            <p className="text-xs font-medium text-[#0D77A8] dark:text-[#08AFEB]">
               Panel de Control ·{' '}
               {storageMode === 'supabase'
                 ? 'Conectado a Supabase'
@@ -336,7 +470,7 @@ export default function AdminAuthenticatedWorkspace({
           <button
             type="button"
             onClick={() => setIsManualModalOpen(true)}
-            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-cyan-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 active:scale-[0.98] whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Registrar cita manual</span>
@@ -368,14 +502,14 @@ export default function AdminAuthenticatedWorkspace({
           </div>
           <div className="bg-white dark:bg-[#0e151b] p-4 sm:p-5">
             <p className="text-xs text-slate-500 dark:text-slate-400">Citas confirmadas</p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-cyan-700 dark:text-cyan-300">
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#0D77A8] dark:text-[#08AFEB]">
               {metrics.confirmedCount}
             </p>
           </div>
           <div className="bg-white dark:bg-[#0e151b] p-4 sm:p-5">
-            <p className="text-xs text-slate-500 dark:text-slate-400">Horarios bloqueados</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Testimonios pendientes</p>
             <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
-              {metrics.blockedCount}
+              {testimonialCounts.pending}
             </p>
           </div>
         </div>
@@ -385,33 +519,46 @@ export default function AdminAuthenticatedWorkspace({
           <div
             role="tablist"
             aria-label="Secciones del panel administrativo"
-            className="grid w-full sm:w-auto grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e151b] p-1"
+            className="grid w-full sm:w-auto grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e151b] p-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'disponibilidad'}
               onClick={() => setActiveTab('disponibilidad')}
-              className={`min-h-[44px] rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] rounded-lg px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
                 activeTab === 'disponibilidad'
-                  ? 'bg-cyan-700 text-white dark:bg-teal-500 dark:text-[#061312]'
+                  ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
                   : 'text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-[#131d26] dark:hover:text-slate-100'
               }`}
             >
-              Disponibilidad semanal
+              Disponibilidad
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'citas'}
               onClick={() => setActiveTab('citas')}
-              className={`min-h-[44px] rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] rounded-lg px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
                 activeTab === 'citas'
-                  ? 'bg-cyan-700 text-white dark:bg-teal-500 dark:text-[#061312]'
+                  ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
                   : 'text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-[#131d26] dark:hover:text-slate-100'
               }`}
             >
               Citas ({metrics.activeCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'testimonios'}
+              onClick={() => setActiveTab('testimonios')}
+              className={`min-h-[44px] rounded-lg px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
+                activeTab === 'testimonios'
+                  ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
+                  : 'text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-[#131d26] dark:hover:text-slate-100'
+              }`}
+            >
+              Testimonios ({testimonialCounts.pending})
             </button>
           </div>
 
@@ -468,8 +615,8 @@ export default function AdminAuthenticatedWorkspace({
                       onClick={() => setWeekOffset(offset)}
                       className={`min-h-[40px] rounded-lg px-3 font-mono text-xs font-medium tabular-nums transition-colors whitespace-nowrap ${
                         weekOffset === offset
-                          ? 'bg-cyan-700 text-white dark:bg-teal-500 dark:text-[#061312]'
-                          : 'border border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-950 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-200 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80'
+                          ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
+                          : 'border border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-950 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-200 dark:hover:border-[#08AFEB]/55 dark:hover:bg-slate-700/80'
                       }`}
                     >
                       {offset === 0 ? 'Actual' : `Sem +${offset}`}
@@ -632,7 +779,7 @@ export default function AdminAuthenticatedWorkspace({
                     onClick={() => setAppointmentFilter(item.id)}
                     className={`min-h-[40px] rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors ${
                       appointmentFilter === item.id
-                        ? 'bg-cyan-700 text-white dark:bg-teal-500 dark:text-[#061312]'
+                        ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
                         : 'text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-[#131d26] dark:hover:text-slate-100'
                     }`}
                   >
@@ -658,7 +805,7 @@ export default function AdminAuthenticatedWorkspace({
                 <button
                   type="button"
                   onClick={() => setIsManualModalOpen(true)}
-                  className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-cyan-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400"
+                  className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1]"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   <span>Registrar cita manual</span>
@@ -746,7 +893,7 @@ export default function AdminAuthenticatedWorkspace({
                                 className={`min-h-[38px] rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
                                   appt.status === st
                                     ? st === 'confirmada'
-                                      ? 'bg-cyan-700 text-white dark:bg-teal-500 dark:text-[#061312]'
+                                      ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
                                       : st === 'pendiente'
                                       ? 'bg-amber-400 text-[#1A1204]'
                                       : 'bg-rose-600 text-white dark:bg-rose-500 dark:text-white'
@@ -763,9 +910,9 @@ export default function AdminAuthenticatedWorkspace({
                               href={clientWaUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-cyan-600/40 bg-cyan-50 px-4 py-2 text-xs sm:text-sm font-semibold text-cyan-800 transition-colors hover:bg-cyan-100 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80 whitespace-nowrap"
+                              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#159DD7]/40 bg-sky-50 px-4 py-2 text-xs sm:text-sm font-semibold text-[#0D77A8] transition-colors hover:bg-sky-100 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB]/55 dark:hover:bg-slate-700/80 whitespace-nowrap"
                             >
-                              <MessageCircle className="h-4 w-4 shrink-0 text-cyan-700 dark:text-cyan-400" aria-hidden="true" />
+                              <MessageCircle className="h-4 w-4 shrink-0 text-[#159DD7] dark:text-[#08AFEB]" aria-hidden="true" />
                               <span>Abrir WhatsApp con cliente</span>
                             </a>
                           ) : (
@@ -773,6 +920,179 @@ export default function AdminAuthenticatedWorkspace({
                               Sin teléfono registrado
                             </span>
                           )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* SECCIÓN 3: MODERACIÓN DE TESTIMONIOS */}
+        {activeTab === 'testimonios' && (
+          <section className="mt-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div
+                role="tablist"
+                aria-label="Filtrar testimonios"
+                className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e151b] p-1"
+              >
+                {(
+                  [
+                    {
+                      id: 'pending',
+                      label: `Pendientes (${testimonialCounts.pending})`,
+                    },
+                    {
+                      id: 'approved',
+                      label: `Aprobados (${testimonialCounts.approved})`,
+                    },
+                    {
+                      id: 'rejected',
+                      label: `Rechazados (${testimonialCounts.rejected})`,
+                    },
+                    { id: 'all', label: `Todos (${testimonialCounts.all})` },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={testimonialFilter === item.id}
+                    onClick={() => setTestimonialFilter(item.id)}
+                    className={`min-h-[40px] rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
+                      testimonialFilter === item.id
+                        ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
+                        : 'text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-[#131d26] dark:hover:text-slate-100'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Mostrando {filteredTestimonials.length} testimonio(s)
+              </p>
+            </div>
+
+            {filteredTestimonials.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white dark:border-slate-700 dark:bg-[#0e151b] p-8 text-center">
+                <p className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+                  No hay testimonios en este estado
+                </p>
+                <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+                  Los testimonios que envíen los clientes desde el sitio público
+                  aparecerán aquí como pendientes para su revisión.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {filteredTestimonials.map((item) => {
+                  const isBusy = busyTestimonialId === item.id;
+                  return (
+                    <article
+                      key={item.id}
+                      className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0e151b]"
+                    >
+                      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="min-w-0 space-y-2">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                            <span
+                              className={`font-semibold ${
+                                item.status === 'approved'
+                                  ? 'text-[#0D77A8] dark:text-[#08AFEB]'
+                                  : item.status === 'pending'
+                                  ? 'text-amber-700 dark:text-amber-300'
+                                  : 'text-rose-700 dark:text-rose-300'
+                              }`}
+                            >
+                              {TESTIMONIAL_STATUS_LABELS[item.status]}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="inline-flex items-center gap-1 font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                              <Star
+                                className="h-3.5 w-3.5 fill-amber-400 text-amber-400"
+                                aria-hidden="true"
+                              />
+                              <span>{item.rating}/5</span>
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>{item.service}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono tabular-nums">
+                              {new Date(item.createdAt).toLocaleDateString(
+                                'es-DO',
+                                {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric',
+                                }
+                              )}
+                            </span>
+                          </div>
+
+                          <h3 className="font-display text-lg font-bold text-slate-900 dark:text-slate-100">
+                            {item.clientName}
+                          </h3>
+
+                          <p className="whitespace-pre-line break-words text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                            &ldquo;{item.comment}&rdquo;
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={isBusy || item.status === 'approved'}
+                            onClick={() =>
+                              void handleModerateTestimonial(
+                                item.id,
+                                'approved'
+                              )
+                            }
+                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#159DD7] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>
+                              {item.status === 'approved'
+                                ? 'Aprobado'
+                                : 'Aprobar'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isBusy || item.status === 'rejected'}
+                            onClick={() =>
+                              void handleModerateTestimonial(
+                                item.id,
+                                'rejected'
+                              )
+                            }
+                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-200 dark:hover:bg-amber-900/40 disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>
+                              {item.status === 'rejected'
+                                ? 'Rechazado'
+                                : 'Rechazar'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              void handleDeleteTestimonial(item.id)
+                            }
+                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800 transition-colors hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-950/35 dark:text-rose-200 dark:hover:bg-rose-900/40 disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Eliminar</span>
+                          </button>
                         </div>
                       </div>
                     </article>

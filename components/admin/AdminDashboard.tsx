@@ -161,7 +161,7 @@ export default function AdminDashboard() {
 
         <main className="flex flex-1 items-center justify-center px-4 py-12">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-sm dark:shadow-none dark:border-slate-800 dark:bg-[#0e151b] p-6 sm:p-8">
-            <div className="flex items-center gap-2.5 text-cyan-700 dark:text-cyan-400">
+            <div className="flex items-center gap-2.5 text-[#0D77A8] dark:text-[#08AFEB]">
               <ShieldCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span className="text-xs font-medium">
                 Panel de Horarios y Citas
@@ -216,14 +216,14 @@ export default function AdminDashboard() {
                     value={passcodeInput}
                     onChange={(e) => setPasscodeInput(e.target.value)}
                     placeholder="••••••••"
-                    className="mt-1.5 min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-cyan-400 dark:focus:ring-cyan-400/25"
+                    className="mt-1.5 min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#159DD7] focus:outline-none focus:ring-2 focus:ring-[#159DD7]/20 dark:border-slate-700/80 dark:bg-[#080d12] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#08AFEB] dark:focus:ring-[#08AFEB]/25"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={authSubmitting}
-                  className="min-h-[48px] w-full rounded-xl bg-cyan-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-cyan-800 dark:bg-teal-500 dark:text-[#061312] dark:hover:bg-teal-400 disabled:opacity-60"
+                  className="min-h-[48px] w-full rounded-xl bg-[#159DD7] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] disabled:opacity-60"
                 >
                   {authSubmitting ? 'Verificando...' : 'Entrar al panel'}
                 </button>
