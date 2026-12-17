@@ -5,6 +5,7 @@ import {
   SERVICES_CATALOG,
 } from '@/data/wellclean-config';
 import { checkSharedRateLimit, getClientIp } from '@/lib/admin-auth-server';
+import { notifyOwnerNewAppointment } from '@/lib/owner-notifications';
 import {
   calculateQuote,
   formatHour24To12,
@@ -646,12 +647,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  return NextResponse.json(
-    {
-      appointment: mapRowToAppointment(
-        insertRes.data as Record<string, unknown>
-      ),
-    },
-    { status: 201 }
+  const appointment = mapRowToAppointment(
+    insertRes.data as Record<string, unknown>
   );
+
+  try {
+    await notifyOwnerNewAppointment(appointment);
+  } catch (err) {
+    console.warn(
+      '[appointments] Error inesperado en notificación por correo:',
+      err instanceof Error ? err.message : 'Error desconocido'
+    );
+  }
+
+  return NextResponse.json({ appointment }, { status: 201 });
 }

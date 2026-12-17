@@ -4,11 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
   Check,
+  CheckCircle2,
   Clock,
   Copy,
   Info,
   Lock,
   MessageCircle,
+  X,
 } from 'lucide-react';
 import {
   BUSINESS_INFO,
@@ -25,6 +27,7 @@ import {
   buildWhatsAppUrl,
   calculateQuote,
   formatCurrencyRD,
+  formatIsoDateShort,
   formatQuantityWithUnit,
   formatSizeOptionPriceSuffix,
   generateSlotsForDay,
@@ -49,6 +52,38 @@ interface QuoteAndBookingSectionProps {
 const PHONE_CHARS_RE = /^[+\d\s().-]{7,30}$/;
 const MAX_EDITABLE_CUSTOM_RATE = 10_000_000;
 
+function buildDefaultQuoteSelection(): QuoteSelection {
+  const defaultService = SERVICES_CATALOG[0];
+  const defaultZone = COVERAGE_ZONES[0];
+  return {
+    serviceId: defaultService.id,
+    sizeOptionId: defaultService.sizeOptions[0].id,
+    quantity: 1,
+    carpetMode: defaultService.supportsCarpetMode
+      ? 'profundo_retiro'
+      : undefined,
+    hasPetStainsOrOdor: false,
+    zoneId: defaultZone.id,
+    specificSectorOrAddress: '',
+    editableCustomRate: null,
+    clientNotes: '',
+    clientName: '',
+    clientPhone: '',
+  };
+}
+
+interface BookingConfirmationSnapshot {
+  clientName: string;
+  clientPhone: string;
+  serviceDisplay: string;
+  zoneDisplay: string;
+  dateDisplay: string;
+  timeDisplay: string;
+  estimatedDisplay: string;
+  hasSelectedSlot: boolean;
+  whatsappUrl: string;
+}
+
 export default function QuoteAndBookingSection({
   selection,
   onChangeSelection,
@@ -63,11 +98,8 @@ export default function QuoteAndBookingSection({
     fingerprint: string;
     message: string;
   } | null>(null);
-  const [bookingConfirmation, setBookingConfirmation] = useState<{
-    fingerprint: string;
-    feedback: string;
-    whatsappUrl: string;
-  } | null>(null);
+  const [confirmationModal, setConfirmationModal] =
+    useState<BookingConfirmationSnapshot | null>(null);
 
   const [selectedDateIso, setSelectedDateIso] = useState<string>('');
   const [selectedSlot, setSelectedSlot] = useState<{
@@ -84,16 +116,19 @@ export default function QuoteAndBookingSection({
     bookingErrorState && bookingErrorState.fingerprint === selectionFingerprint
       ? bookingErrorState.message
       : null;
-  const bookingFeedback =
-    bookingConfirmation &&
-    bookingConfirmation.fingerprint === selectionFingerprint
-      ? bookingConfirmation.feedback
-      : null;
-  const confirmedWhatsappUrl =
-    bookingConfirmation &&
-    bookingConfirmation.fingerprint === selectionFingerprint
-      ? bookingConfirmation.whatsappUrl
-      : null;
+
+  const isConfirmationModalOpen = confirmationModal !== null;
+
+  useEffect(() => {
+    if (!isConfirmationModalOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setConfirmationModal(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isConfirmationModalOpen]);
 
   useEffect(() => {
     let active = true;
@@ -325,11 +360,12 @@ export default function QuoteAndBookingSection({
     }
 
     setBookingErrorState(null);
-    setBookingConfirmation(null);
+    setConfirmationModal(null);
     setBookingSubmitting(true);
 
     const submitFingerprint = selectionFingerprint;
     const reservedWhatsappUrl = whatsappUrl;
+    const reservedDayLabel = activeDay.fullDateLabel;
     const reservedSlotId = booking.timeSlotId;
     const reservedTimeLabel = booking.timeLabel;
     const safeQuantity = Math.max(
@@ -347,9 +383,19 @@ export default function QuoteAndBookingSection({
             : 'Mantenimiento en sitio'
         })`
       : calculation.sizeOption.label;
+    const registeredQtyText =
+      calculation.pricingMode === 'unit_estimate'
+        ? formatQuantityWithUnit(
+            safeQuantity,
+            calculation.service,
+            calculation.sizeOption
+          )
+        : safeQuantity > 1
+        ? `×${safeQuantity}`
+        : '';
 
     try {
-      await localAvailabilityService.createAppointment({
+      const createdAppointment = await localAvailabilityService.createAppointment({
         clientName: selection.clientName?.trim() || 'Cliente Web',
         clientPhone: trimmedPhone,
         serviceId: calculation.service.id,
@@ -384,31 +430,54 @@ export default function QuoteAndBookingSection({
         );
       }
 
+      const resolvedServiceDisplay = registeredQtyText
+        ? `${createdAppointment.serviceName} · ${createdAppointment.sizeLabel} (${registeredQtyText})`
+        : `${createdAppointment.serviceName} · ${createdAppointment.sizeLabel}`;
+
+      const cleanCreatedZone =
+        createdAppointment.zoneId === 'zona-metropolitana'
+          ? 'Zona Metropolitana'
+          : createdAppointment.zoneName;
+      const resolvedZoneDisplay = createdAppointment.sectorOrAddress
+        ? `${cleanCreatedZone} · ${createdAppointment.sectorOrAddress}`
+        : cleanCreatedZone;
+
+      const resolvedDateDisplay =
+        createdAppointment.dateIso === activeDay.dateIso
+          ? reservedDayLabel
+          : formatIsoDateShort(createdAppointment.dateIso);
+
+      const snapshotForModal: BookingConfirmationSnapshot = {
+        clientName: createdAppointment.clientName,
+        clientPhone: createdAppointment.clientPhone,
+        serviceDisplay: resolvedServiceDisplay,
+        zoneDisplay: resolvedZoneDisplay,
+        dateDisplay: resolvedDateDisplay,
+        timeDisplay: createdAppointment.timeLabel ?? 'Por coordinar',
+        estimatedDisplay: createdAppointment.estimatedDisplay,
+        hasSelectedSlot: Boolean(createdAppointment.timeLabel),
+        whatsappUrl: reservedWhatsappUrl,
+      };
+
+      // 1) Guardar snapshot independiente para el modal antes de limpiar el formulario
+      setConfirmationModal(snapshotForModal);
+
+      // 2) Limpiar errores, estado de copiado, día/horario y parámetros del cotizador/contacto
+      setBookingErrorState(null);
+      setCopiedMessage(false);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+      setSelectedDateIso('');
       setSelectedSlot(null);
+      onChangeSelection(() => buildDefaultQuoteSelection());
       onUserBookingChange?.({
-        dateIso: selectedDateIso ? activeDay.dateIso : '',
-        dayLabel: selectedDateIso ? activeDay.fullDateLabel : undefined,
+        dateIso: '',
+        dayLabel: undefined,
         timeSlotId: null,
         timeLabel: null,
       });
-      setBookingConfirmation({
-        fingerprint: submitFingerprint,
-        whatsappUrl: reservedWhatsappUrl,
-        feedback: reservedTimeLabel
-          ? `Horario apartado para el ${activeDay.fullDateLabel} a las ${reservedTimeLabel}. Si WhatsApp no se abrió automáticamente, toca el botón para enviar tu solicitud.`
-          : 'Solicitud registrada como pendiente de coordinar horario. Si WhatsApp no se abrió automáticamente, toca el botón para enviarla.',
-      });
-
-      if (typeof document !== 'undefined') {
-        const waLink = document.createElement('a');
-        waLink.href = reservedWhatsappUrl;
-        waLink.target = '_blank';
-        waLink.rel = 'noopener noreferrer';
-        waLink.style.display = 'none';
-        document.body.appendChild(waLink);
-        waLink.click();
-        document.body.removeChild(waLink);
-      }
     } catch (err) {
       const msg =
         err instanceof AvailabilityConflictError
@@ -954,7 +1023,6 @@ export default function QuoteAndBookingSection({
                               setSelectedDateIso(day.dateIso);
                               setSelectedSlot(null);
                               setBookingErrorState(null);
-                              setBookingConfirmation(null);
                               onUserBookingChange?.({
                                 dateIso: day.dateIso,
                                 dayLabel: day.fullDateLabel,
@@ -1043,7 +1111,6 @@ export default function QuoteAndBookingSection({
                                 label: slot.timeLabel,
                               });
                               setBookingErrorState(null);
-                              setBookingConfirmation(null);
                               onUserBookingChange?.({
                                 dateIso: activeDay.dateIso,
                                 dayLabel: activeDay.fullDateLabel,
@@ -1263,46 +1330,160 @@ export default function QuoteAndBookingSection({
                   <span className="text-center leading-snug">
                     {bookingSubmitting
                       ? 'Verificando disponibilidad...'
-                      : booking.timeLabel
-                      ? 'Apartar horario y enviar por WhatsApp'
-                      : 'Registrar solicitud y enviar por WhatsApp'}
+                      : 'Registrar solicitud'}
                   </span>
                 </button>
 
-                {bookingFeedback && confirmedWhatsappUrl && (
-                  <div
-                    role="status"
-                    className="mt-3 space-y-3 rounded-xl border border-[#159DD7]/35 bg-sky-50 p-4 text-xs leading-relaxed text-slate-900 dark:border-[#08AFEB]/35 dark:bg-sky-950/35 dark:text-sky-100"
-                  >
-                    <p>{bookingFeedback}</p>
-                    <a
-                      href={confirmedWhatsappUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
-                    >
-                      <MessageCircle className="h-4 w-4 shrink-0 text-[#25D366]" aria-hidden="true" />
-                      <span className="text-center">Abrir WhatsApp ({BUSINESS_INFO.whatsappDisplay})</span>
-                    </a>
-                  </div>
-                )}
-
-                {!confirmedWhatsappUrl && (
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2.5 inline-flex min-h-[42px] md:min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 md:py-2.5 text-xs sm:text-sm font-medium text-slate-800 transition-colors hover:border-[#159DD7] hover:text-[#0D77A8] dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB]/55 dark:hover:bg-slate-700/80"
-                  >
-                    <MessageCircle className="h-4 w-4 shrink-0 text-[#25D366]" aria-hidden="true" />
-                    <span className="text-center leading-snug">Solo consultar por WhatsApp (sin apartar horario)</span>
-                  </a>
-                )}
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2.5 inline-flex min-h-[42px] md:min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 md:py-2.5 text-xs sm:text-sm font-medium text-slate-800 transition-colors hover:border-[#159DD7] hover:text-[#0D77A8] dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB]/55 dark:hover:bg-slate-700/80"
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0 text-[#25D366]" aria-hidden="true" />
+                  <span className="text-center leading-snug">Solo consultar por WhatsApp (sin apartar horario)</span>
+                </a>
               </div>
             </div>
           </aside>
         </div>
       </div>
+
+      {/* Modal de confirmación tras registrar la solicitud */}
+      {confirmationModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-xs sm:items-center sm:p-4 dark:bg-black/75"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setConfirmationModal(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="booking-confirmation-title"
+            aria-describedby="booking-confirmation-desc"
+            className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-slate-200 bg-white/95 p-5 shadow-2xl backdrop-blur-md sm:rounded-2xl sm:p-6 dark:border-slate-800 dark:bg-[#0e151b]/95"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#159DD7]/25 bg-sky-50 text-[#159DD7] dark:border-[#08AFEB]/30 dark:bg-sky-950/50 dark:text-[#08AFEB]">
+                  <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3
+                    id="booking-confirmation-title"
+                    className="font-display text-lg font-bold text-slate-900 dark:text-slate-100"
+                  >
+                    ¡Solicitud registrada!
+                  </h3>
+                  <p
+                    id="booking-confirmation-desc"
+                    className="mt-1 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300"
+                  >
+                    {confirmationModal.hasSelectedSlot
+                      ? 'Registramos tu solicitud con el horario apartado y nuestro equipo la revisará pronto para confirmarte.'
+                      : 'Registramos tu solicitud y nuestro equipo la revisará pronto para coordinar detalles contigo.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmationModal(null)}
+                aria-label="Cerrar confirmación de solicitud"
+                className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:bg-slate-700/80 dark:focus-visible:ring-[#08AFEB]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <dl className="mt-4 space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/90 p-4 text-xs sm:text-sm dark:border-slate-800 dark:bg-[#080d12]/90">
+              <div className="flex items-start justify-between gap-4">
+                <dt className="shrink-0 text-slate-500 dark:text-slate-400">
+                  Nombre
+                </dt>
+                <dd className="text-right font-medium text-slate-900 dark:text-slate-100">
+                  {confirmationModal.clientName}
+                </dd>
+              </div>
+              {confirmationModal.clientPhone && (
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="shrink-0 text-slate-500 dark:text-slate-400">
+                    Teléfono
+                  </dt>
+                  <dd className="text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                    {confirmationModal.clientPhone}
+                  </dd>
+                </div>
+              )}
+              <div className="flex items-start justify-between gap-4">
+                <dt className="shrink-0 text-slate-500 dark:text-slate-400">
+                  Servicio
+                </dt>
+                <dd className="text-right font-medium text-slate-900 dark:text-slate-100">
+                  {confirmationModal.serviceDisplay}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-4">
+                <dt className="shrink-0 text-slate-500 dark:text-slate-400">
+                  Zona
+                </dt>
+                <dd className="text-right text-slate-900 dark:text-slate-100">
+                  {confirmationModal.zoneDisplay}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-4">
+                <dt className="shrink-0 text-slate-500 dark:text-slate-400">
+                  Fecha
+                </dt>
+                <dd className="text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                  {confirmationModal.dateDisplay}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-4">
+                <dt className="shrink-0 text-slate-500 dark:text-slate-400">
+                  Horario
+                </dt>
+                <dd className="text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                  {confirmationModal.timeDisplay}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-4 border-t border-slate-200 pt-2.5 dark:border-slate-800">
+                <dt className="shrink-0 font-medium text-slate-600 dark:text-slate-300">
+                  Estimado
+                </dt>
+                <dd className="text-right font-display font-bold text-[#0D77A8] dark:text-[#08AFEB]">
+                  {confirmationModal.estimatedDisplay}
+                </dd>
+              </div>
+            </dl>
+
+            <p className="mt-4 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              ¿Quieres agilizar tu atención o hacernos alguna consulta? Puedes enviarnos el resumen por WhatsApp.
+            </p>
+
+            <div className="mt-5 flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setConfirmationModal(null)}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:bg-slate-700/80 dark:focus-visible:ring-[#08AFEB]"
+              >
+                Listo, cerrar
+              </button>
+              <a
+                href={confirmationModal.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] dark:focus-visible:ring-[#08AFEB]"
+              >
+                <MessageCircle className="h-4 w-4 shrink-0 text-[#25D366]" aria-hidden="true" />
+                <span>Enviar también por WhatsApp</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
