@@ -204,7 +204,10 @@ export default function CoverageSection({
         {/* Mapa SVG interactivo + Tarjeta/Tooltip de zona seleccionada */}
         <div className="mt-4 md:mt-8 grid grid-cols-1 gap-3 md:gap-6 lg:grid-cols-12 lg:items-start">
           {/* Mapa SVG de República Dominicana */}
-          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100/75 p-2 md:p-5 lg:col-span-8 dark:border-slate-800 dark:bg-[#0e151b]">
+          <div
+            data-tour="coverage-map"
+            className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100/75 p-2 md:p-5 lg:col-span-8 dark:border-slate-800 dark:bg-[#0e151b]"
+          >
             <svg
               viewBox="0 0 800 515"
               role="img"

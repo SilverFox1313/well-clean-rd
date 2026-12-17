@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { COVERAGE_ZONES, SERVICES_CATALOG } from '@/data/wellclean-config';
 import type { BookingSlotSelection, QuoteSelection } from '@/types/wellclean';
 import Navbar from '@/components/Navbar';
@@ -13,6 +13,7 @@ import CoverageSection from '@/components/CoverageSection';
 import QuoteAndBookingSection from '@/components/QuoteAndBookingSection';
 import FaqChatbot from '@/components/FaqChatbot';
 import Footer from '@/components/Footer';
+import OnboardingTour from '@/components/OnboardingTour';
 
 export interface UserBookingDraft extends BookingSlotSelection {
   dayLabel?: string;
@@ -40,6 +41,16 @@ export default function WellCleanLandingApp() {
     timeSlotId: null,
     timeLabel: null,
   });
+
+  const [tourOpen, setTourOpen] = useState(false);
+
+  const handleOpenTour = useCallback(() => {
+    setTourOpen(true);
+  }, []);
+
+  const handleCloseTour = useCallback(() => {
+    setTourOpen(false);
+  }, []);
 
   const handleApplyQuickQuote = (payload: QuickQuotePayload) => {
     const found =
@@ -78,7 +89,7 @@ export default function WellCleanLandingApp() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#06090c] dark:text-slate-100 transition-colors duration-150">
-      <Navbar />
+      <Navbar onOpenTour={handleOpenTour} />
       <main>
         <HeroSection />
         <BeforeAfterSection
@@ -100,6 +111,11 @@ export default function WellCleanLandingApp() {
         <FaqChatbot />
       </main>
       <Footer />
+      <OnboardingTour
+        isOpen={tourOpen}
+        onRequestAutoOpen={handleOpenTour}
+        onClose={handleCloseTour}
+      />
     </div>
   );
 }

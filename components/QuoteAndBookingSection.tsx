@@ -1150,7 +1150,10 @@ export default function QuoteAndBookingSection({
 
           {/* Columna derecha: Resumen de cotización y envío a WhatsApp */}
           <aside className="lg:col-span-5">
-            <div className="rounded-2xl border border-[#159DD7]/35 bg-white p-4 md:p-7 shadow-sm dark:shadow-none dark:border-[#08AFEB]/30 dark:bg-[#0e151b]">
+            <div
+              data-tour="quote-booking"
+              className="rounded-2xl border border-[#159DD7]/35 bg-white p-4 md:p-7 shadow-sm dark:shadow-none dark:border-[#08AFEB]/30 dark:bg-[#0e151b]"
+            >
               <div className="border-b border-slate-200 pb-3 md:pb-4 dark:border-slate-800">
                 <p className="text-xs font-medium text-[#0D77A8] dark:text-[#08AFEB]">
                   Resumen de Solicitud

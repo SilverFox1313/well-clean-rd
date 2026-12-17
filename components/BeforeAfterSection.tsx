@@ -207,7 +207,7 @@ export default function BeforeAfterSection({
         </div>
 
         <div className="mt-8 sm:mt-12 grid grid-cols-1 gap-6 md:gap-8 lg:grid-cols-2">
-          {TRANSFORMATIONS.map((item) => {
+          {TRANSFORMATIONS.map((item, itemIndex) => {
             const currentMode = activeTab[item.id] ?? 'after';
             const serviceItem =
               SERVICES_CATALOG.find((s) => s.id === item.serviceId) ??
@@ -255,6 +255,7 @@ export default function BeforeAfterSection({
             return (
               <article
                 key={item.id}
+                data-tour={itemIndex === 0 ? 'before-after' : undefined}
                 className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e151b] shadow-xs"
               >
                 {/* Contenedor de Imagen con toggle interactivo Antes / Después */}

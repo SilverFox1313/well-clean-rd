@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { Menu, X } from 'lucide-react';
+import { HelpCircle, Menu, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BUSINESS_INFO } from '@/data/wellclean-config';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -15,7 +15,11 @@ const NAV_LINKS = [
   { href: '#faq', label: 'FAQ' },
 ];
 
-export default function Navbar() {
+interface NavbarProps {
+  onOpenTour?: () => void;
+}
+
+export default function Navbar({ onOpenTour }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
@@ -55,8 +59,26 @@ export default function Navbar() {
           ))}
         </nav>
 
-        {/* Zona 3: Selector de tema + Acción principal única (+ toggle menú en móvil) */}
+        {/* Zona 3: Guía rápida + Selector de tema + Acción principal única (+ toggle menú en móvil) */}
         <div className="flex h-10 items-center gap-2 shrink-0">
+          {onOpenTour && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onOpenTour();
+              }}
+              aria-label="Abrir guía rápida"
+              title="Guía rápida"
+              className="inline-flex h-10 w-10 lg:w-auto items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white lg:px-3 text-xs font-medium leading-none text-slate-700 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80 active:scale-[0.98] shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
+            >
+              <HelpCircle
+                className="h-4 w-4 shrink-0 text-[#0D77A8] dark:text-[#08AFEB]"
+                aria-hidden="true"
+              />
+              <span className="hidden lg:inline">Guía</span>
+            </button>
+          )}
           <ThemeToggle />
 
           <a

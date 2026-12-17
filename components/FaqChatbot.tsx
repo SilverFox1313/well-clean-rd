@@ -308,7 +308,10 @@ export default function FaqChatbot() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 md:p-7 dark:border-slate-800 dark:bg-[#0e151b] lg:col-span-7">
+            <div
+              data-tour="faq-chatbot"
+              className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 md:p-7 dark:border-slate-800 dark:bg-[#0e151b] lg:col-span-7"
+            >
               <ChatbotConversationPanel
                 messages={messages}
                 inputText={inputText}
