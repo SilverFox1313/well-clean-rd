@@ -128,6 +128,14 @@ function buildMetricsAndActiveSlots(
   };
 }
 
+function sanitizePostgrestIlikeTerm(raw: string | null): string {
+  const cleaned = sanitizeSingleLine(raw, 80);
+  return cleaned
+    .replace(/[,()%_\\*"]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export async function GET(req: NextRequest) {
   if (!isAdminRequestAuthenticated(req)) {
     return NextResponse.json(
@@ -148,7 +156,8 @@ export async function GET(req: NextRequest) {
   const isPaginatedRequest =
     searchParams.has('page') ||
     searchParams.has('pageSize') ||
-    searchParams.has('filter');
+    searchParams.has('filter') ||
+    searchParams.has('search');
 
   const rawPage = Number(searchParams.get('page'));
   const requestedPage =
@@ -165,6 +174,8 @@ export async function GET(req: NextRequest) {
     rawFilter === 'hoy' || rawFilter === 'proximas' || rawFilter === 'todas'
       ? rawFilter
       : 'todas';
+
+  const searchTerm = sanitizePostgrestIlikeTerm(searchParams.get('search'));
 
   const todayIso = getSantoDomingoNowParts(new Date()).dateIso;
 
@@ -222,6 +233,7 @@ export async function GET(req: NextRequest) {
         pageSize: DEFAULT_ADMIN_PAGE_SIZE,
         totalPages: Math.max(1, Math.ceil(totalCount / DEFAULT_ADMIN_PAGE_SIZE)),
         filter: 'todas' as AdminAppointmentFilter,
+        search: '',
         metrics,
       },
       {
@@ -239,12 +251,28 @@ export async function GET(req: NextRequest) {
     } else if (filter === 'proximas') {
       query = query.gte('date_iso', todayIso).neq('status', 'cancelada');
     }
+
+    if (searchTerm) {
+      const pattern = `%${searchTerm}%`;
+      query = query.or(
+        `client_name.ilike.${pattern},client_phone.ilike.${pattern},service_name.ilike.${pattern},zone_name.ilike.${pattern},notes.ilike.${pattern}`
+      );
+    }
+
+    if (filter === 'todas') {
+      query = query
+        .order('created_at', { ascending: false, nullsFirst: false })
+        .order('date_iso', { ascending: false })
+        .order('time_slot_id', { ascending: false, nullsFirst: false });
+    } else {
+      query = query
+        .order('date_iso', { ascending: true })
+        .order('time_slot_id', { ascending: true });
+    }
+
     const from = (pageNum - 1) * pageSize;
     const to = from + pageSize - 1;
-    return query
-      .order('date_iso', { ascending: true })
-      .order('time_slot_id', { ascending: true })
-      .range(from, to);
+    return query.range(from, to);
   };
 
   const [daysRes, slotsRes, metaRes, pageRes] = await Promise.all([
@@ -311,6 +339,7 @@ export async function GET(req: NextRequest) {
       pageSize,
       totalPages,
       filter,
+      search: searchTerm,
       metrics,
     },
     {

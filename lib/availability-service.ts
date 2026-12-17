@@ -559,27 +559,46 @@ export class SupabaseWithLocalFallbackProvider
   private getLocalAppointmentsPage(
     filter: AdminAppointmentFilter,
     page: number,
-    pageSize: number
+    pageSize: number,
+    search = ''
   ): PaginatedAppointmentsPage {
     const snapshot = this.getSnapshotSync();
     const todayIso = getSantoDomingoNowParts(new Date()).dateIso;
 
-    const sorted = [...snapshot.appointments].sort((a, b) => {
+    const allAppointments = snapshot.appointments;
+    const metrics: AdminScheduleMetrics = {
+      activeCount: allAppointments.filter((a) => a.status !== 'cancelada').length,
+      todayCount: allAppointments.filter(
+        (a) => a.dateIso === todayIso && a.status !== 'cancelada'
+      ).length,
+      pendingCount: allAppointments.filter((a) => a.status === 'pendiente').length,
+      confirmedCount: allAppointments.filter((a) => a.status === 'confirmada')
+        .length,
+    };
+
+    const sorted = [...allAppointments].sort((a, b) => {
+      if (filter === 'todas') {
+        const aTime = Date.parse(a.createdAt || '');
+        const bTime = Date.parse(b.createdAt || '');
+        const aValid = Number.isFinite(aTime);
+        const bValid = Number.isFinite(bTime);
+        if (aValid && bValid && bTime !== aTime) {
+          return bTime - aTime;
+        }
+        if (aValid !== bValid) {
+          return bValid ? 1 : -1;
+        }
+        const dateCmpDesc = b.dateIso.localeCompare(a.dateIso);
+        if (dateCmpDesc !== 0) return dateCmpDesc;
+        return (b.timeSlotId ?? '').localeCompare(a.timeSlotId ?? '');
+      }
+
       const dateCmp = a.dateIso.localeCompare(b.dateIso);
       if (dateCmp !== 0) return dateCmp;
       return (a.timeSlotId ?? '').localeCompare(b.timeSlotId ?? '');
     });
 
-    const metrics: AdminScheduleMetrics = {
-      activeCount: sorted.filter((a) => a.status !== 'cancelada').length,
-      todayCount: sorted.filter(
-        (a) => a.dateIso === todayIso && a.status !== 'cancelada'
-      ).length,
-      pendingCount: sorted.filter((a) => a.status === 'pendiente').length,
-      confirmedCount: sorted.filter((a) => a.status === 'confirmada').length,
-    };
-
-    const filtered =
+    const filteredByTab =
       filter === 'hoy'
         ? sorted.filter((a) => a.dateIso === todayIso)
         : filter === 'proximas'
@@ -587,6 +606,22 @@ export class SupabaseWithLocalFallbackProvider
             (a) => a.dateIso >= todayIso && a.status !== 'cancelada'
           )
         : sorted;
+
+    const normalizedSearch = search.trim().toLowerCase();
+    const filtered = normalizedSearch
+      ? filteredByTab.filter((a) => {
+          const haystacks = [
+            a.clientName,
+            a.clientPhone,
+            a.serviceName,
+            a.zoneName,
+            a.notes,
+          ];
+          return haystacks.some((value) =>
+            (value ?? '').toLowerCase().includes(normalizedSearch)
+          );
+        })
+      : filteredByTab;
 
     const safeSize = Math.max(1, Math.min(50, Math.floor(pageSize)));
     const totalCount = filtered.length;
@@ -601,6 +636,7 @@ export class SupabaseWithLocalFallbackProvider
       pageSize: safeSize,
       totalPages,
       filter,
+      search: search.trim(),
       blockedDays: snapshot.blockedDays,
       manualBlockedSlots: snapshot.manualBlockedSlots ?? [],
       blockedSlots: snapshot.blockedSlots,
@@ -613,6 +649,7 @@ export class SupabaseWithLocalFallbackProvider
     filter: AdminAppointmentFilter;
     page?: number;
     pageSize?: number;
+    search?: string;
   }): Promise<PaginatedAppointmentsPage> {
     const safePage =
       Number.isFinite(params.page) && (params.page ?? 1) >= 1
@@ -622,11 +659,15 @@ export class SupabaseWithLocalFallbackProvider
       Number.isFinite(params.pageSize) && (params.pageSize ?? 10) >= 1
         ? Math.min(50, Math.floor(params.pageSize ?? 10))
         : 10;
+    const trimmedSearch = (params.search ?? '').trim();
 
     try {
+      const searchQuery = trimmedSearch
+        ? `&search=${encodeURIComponent(trimmedSearch)}`
+        : '';
       const url = `/api/admin/schedule?filter=${encodeURIComponent(
         params.filter
-      )}&page=${safePage}&pageSize=${safeSize}`;
+      )}&page=${safePage}&pageSize=${safeSize}${searchQuery}`;
       const res = await fetch(url, {
         credentials: 'same-origin',
         cache: 'no-store',
@@ -646,7 +687,12 @@ export class SupabaseWithLocalFallbackProvider
             503
           );
         }
-        return this.getLocalAppointmentsPage(params.filter, safePage, safeSize);
+        return this.getLocalAppointmentsPage(
+          params.filter,
+          safePage,
+          safeSize,
+          trimmedSearch
+        );
       }
 
       if (!res.ok || !data) {
@@ -669,6 +715,7 @@ export class SupabaseWithLocalFallbackProvider
         pageSize: Number(data.pageSize ?? safeSize),
         totalPages,
         filter: data.filter ?? params.filter,
+        search: data.search ?? trimmedSearch,
         blockedDays: data.blockedDays ?? [],
         manualBlockedSlots: data.manualBlockedSlots ?? [],
         blockedSlots: data.blockedSlots ?? [],
@@ -688,7 +735,12 @@ export class SupabaseWithLocalFallbackProvider
           503
         );
       }
-      return this.getLocalAppointmentsPage(params.filter, safePage, safeSize);
+      return this.getLocalAppointmentsPage(
+        params.filter,
+        safePage,
+        safeSize,
+        trimmedSearch
+      );
     }
   }
 

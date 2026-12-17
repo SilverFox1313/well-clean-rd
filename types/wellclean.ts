@@ -169,6 +169,7 @@ export interface PaginatedAppointmentsPage {
   pageSize: number;
   totalPages: number;
   filter: AdminAppointmentFilter;
+  search?: string;
   blockedDays: string[];
   manualBlockedSlots: string[];
   blockedSlots: string[];

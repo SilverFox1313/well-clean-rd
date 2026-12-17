@@ -11,9 +11,11 @@ import {
   LogOut,
   MessageCircle,
   Plus,
+  Search,
   Star,
   Trash2,
   Unlock,
+  X,
   XCircle,
 } from 'lucide-react';
 import { BUSINESS_INFO } from '@/data/wellclean-config';
@@ -126,6 +128,8 @@ export default function AdminAuthenticatedWorkspace({
   const [blockedDays, setBlockedDays] = useState<string[]>([]);
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [searchInput, setSearchInput] = useState<string>('');
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
   const [paginatedAppointments, setPaginatedAppointments] = useState<
     AppointmentRecord[]
   >([]);
@@ -151,12 +155,14 @@ export default function AdminAuthenticatedWorkspace({
   const activeTabRef = useRef<AdminTab>(activeTab);
   const appointmentFilterRef = useRef<AppointmentFilter>(appointmentFilter);
   const currentPageRef = useRef<number>(currentPage);
+  const debouncedSearchRef = useRef<string>(debouncedSearch);
 
   useEffect(() => {
     activeTabRef.current = activeTab;
     appointmentFilterRef.current = appointmentFilter;
     currentPageRef.current = currentPage;
-  }, [activeTab, appointmentFilter, currentPage]);
+    debouncedSearchRef.current = debouncedSearch;
+  }, [activeTab, appointmentFilter, currentPage, debouncedSearch]);
 
   const loadTestimonialsData = useCallback(async () => {
     try {
@@ -208,7 +214,11 @@ export default function AdminAuthenticatedWorkspace({
   }, [onSessionExpired]);
 
   const loadAppointmentsPage = useCallback(
-    async (filterToLoad: AppointmentFilter, pageToLoad: number) => {
+    async (
+      filterToLoad: AppointmentFilter,
+      pageToLoad: number,
+      searchToLoad: string
+    ) => {
       const requestId = ++pageRequestIdRef.current;
       setIsLoadingAppointmentsPage(true);
       try {
@@ -217,6 +227,7 @@ export default function AdminAuthenticatedWorkspace({
             filter: filterToLoad,
             page: pageToLoad,
             pageSize: APPOINTMENTS_PAGE_SIZE,
+            search: searchToLoad,
           });
 
         if (requestId !== pageRequestIdRef.current) return;
@@ -268,7 +279,8 @@ export default function AdminAuthenticatedWorkspace({
       if (activeTabRef.current === 'citas') {
         void loadAppointmentsPage(
           appointmentFilterRef.current,
-          currentPageRef.current
+          currentPageRef.current,
+          debouncedSearchRef.current
         );
       }
     };
@@ -287,7 +299,8 @@ export default function AdminAuthenticatedWorkspace({
       if (activeTabRef.current === 'citas') {
         void loadAppointmentsPage(
           appointmentFilterRef.current,
-          currentPageRef.current
+          currentPageRef.current,
+          debouncedSearchRef.current
         );
       }
     };
@@ -317,17 +330,40 @@ export default function AdminAuthenticatedWorkspace({
   }, [loadAvailabilityData, loadTestimonialsData, loadAppointmentsPage]);
 
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === debouncedSearch) return;
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(trimmed);
+    }, 300);
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [searchInput, debouncedSearch]);
+
+  useEffect(() => {
     if (activeTab !== 'citas') return;
+    if (searchInput.trim() !== debouncedSearch) return;
     let active = true;
     Promise.resolve().then(() => {
       if (active) {
-        void loadAppointmentsPage(appointmentFilter, currentPage);
+        void loadAppointmentsPage(
+          appointmentFilter,
+          currentPage,
+          debouncedSearch
+        );
       }
     });
     return () => {
       active = false;
     };
-  }, [activeTab, appointmentFilter, currentPage, loadAppointmentsPage]);
+  }, [
+    activeTab,
+    appointmentFilter,
+    currentPage,
+    debouncedSearch,
+    searchInput,
+    loadAppointmentsPage,
+  ]);
 
   const weekData = useMemo(
     () => generateWeekDays(new Date(nowMs), weekOffset, blockedDays),
@@ -397,6 +433,17 @@ export default function AdminAuthenticatedWorkspace({
 
   const handleSelectAppointmentFilter = (nextFilter: AppointmentFilter) => {
     setAppointmentFilter(nextFilter);
+    setCurrentPage(1);
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearchInput(value);
+    setCurrentPage(1);
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput('');
+    setDebouncedSearch('');
     setCurrentPage(1);
   };
 
@@ -494,7 +541,11 @@ export default function AdminAuthenticatedWorkspace({
       );
       await Promise.all([
         loadAvailabilityData(),
-        loadAppointmentsPage(appointmentFilter, currentPage),
+        loadAppointmentsPage(
+          appointmentFilter,
+          currentPage,
+          debouncedSearch
+        ),
       ]);
     } catch (err) {
       if (err instanceof AvailabilityConflictError && err.statusCode === 401) {
@@ -518,7 +569,7 @@ export default function AdminAuthenticatedWorkspace({
     setActiveTab('citas');
     await Promise.all([
       loadAvailabilityData(),
-      loadAppointmentsPage(appointmentFilter, 1),
+      loadAppointmentsPage(appointmentFilter, 1, debouncedSearch),
     ]);
   };
 
@@ -943,35 +994,62 @@ export default function AdminAuthenticatedWorkspace({
         {/* SECCIÓN 2: GESTIÓN DE CITAS */}
         {activeTab === 'citas' && (
           <section ref={appointmentsSectionRef} className="mt-6 space-y-5 scroll-mt-20">
-            {/* Filtro de citas: Hoy / Próximas / Todas */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div
-                role="tablist"
-                aria-label="Filtrar citas"
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e151b] p-1"
-              >
-                {(
-                  [
-                    { id: 'hoy', label: 'Hoy' },
-                    { id: 'proximas', label: 'Próximas' },
-                    { id: 'todas', label: 'Todas' },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={appointmentFilter === item.id}
-                    onClick={() => handleSelectAppointmentFilter(item.id)}
-                    className={`min-h-[40px] rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors ${
-                      appointmentFilter === item.id
-                        ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
-                        : 'text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-[#131d26] dark:hover:text-slate-100'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+            {/* Filtro de citas: Hoy / Próximas / Todas + Barra de búsqueda */}
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div
+                  role="tablist"
+                  aria-label="Filtrar citas"
+                  className="inline-flex w-fit items-center gap-1 rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e151b] p-1"
+                >
+                  {(
+                    [
+                      { id: 'hoy', label: 'Hoy' },
+                      { id: 'proximas', label: 'Próximas' },
+                      { id: 'todas', label: 'Todas' },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={appointmentFilter === item.id}
+                      onClick={() => handleSelectAppointmentFilter(item.id)}
+                      className={`min-h-[40px] rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors ${
+                        appointmentFilter === item.id
+                          ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
+                          : 'text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-[#131d26] dark:hover:text-slate-100'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-full sm:w-80">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={searchInput}
+                    onChange={(e) => handleSearchChange(e.target.value)}
+                    aria-label="Buscar citas"
+                    placeholder="Buscar por cliente, teléfono, servicio o zona..."
+                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white pl-9 pr-9 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#159DD7] focus:outline-none focus:ring-2 focus:ring-[#159DD7]/20 dark:border-slate-800 dark:bg-[#0e151b] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#08AFEB] dark:focus:ring-[#08AFEB]/20 [&::-webkit-search-cancel-button]:hidden"
+                  />
+                  {searchInput.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearSearch}
+                      aria-label="Limpiar búsqueda"
+                      className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-[#131d26] dark:hover:text-slate-200"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
               </div>
 
               <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
@@ -990,23 +1068,44 @@ export default function AdminAuthenticatedWorkspace({
                 </p>
               </div>
             ) : paginatedTotalCount === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white dark:border-slate-700 dark:bg-[#0e151b] p-8 text-center">
-                <p className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
-                  No hay citas en este filtro
-                </p>
-                <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
-                  Las solicitudes enviadas desde el cotizador web aparecerán aquí, o
-                  puedes registrar una cita manual desde WhatsApp/Instagram.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setIsManualModalOpen(true)}
-                  className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1]"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>Registrar cita manual</span>
-                </button>
-              </div>
+              debouncedSearch.length > 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white dark:border-slate-700 dark:bg-[#0e151b] p-8 text-center">
+                  <p className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+                    No se encontraron citas para tu búsqueda
+                  </p>
+                  <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+                    Prueba con otro nombre, teléfono, servicio, zona o limpia el
+                    filtro de búsqueda.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-[#08AFEB]/55 dark:hover:bg-slate-700/80"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                    <span>Limpiar filtro de búsqueda</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white dark:border-slate-700 dark:bg-[#0e151b] p-8 text-center">
+                  <p className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
+                    No hay citas en este filtro
+                  </p>
+                  <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+                    Las solicitudes enviadas desde el cotizador web aparecerán
+                    aquí, o puedes registrar una cita manual desde
+                    WhatsApp/Instagram.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setIsManualModalOpen(true)}
+                    className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1]"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>Registrar cita manual</span>
+                  </button>
+                </div>
+              )
             ) : (
               <>
                 <div
