@@ -89,7 +89,7 @@ export default function WellCleanLandingApp() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#06090c] dark:text-slate-100 transition-colors duration-150">
-      <Navbar onOpenTour={handleOpenTour} />
+      <Navbar />
       <main>
         <HeroSection />
         <BeforeAfterSection
@@ -108,7 +108,7 @@ export default function WellCleanLandingApp() {
           onChangeSelection={setQuoteSelection}
           onUserBookingChange={setUserBookingDraft}
         />
-        <FaqChatbot />
+        <FaqChatbot onOpenTour={handleOpenTour} />
       </main>
       <Footer />
       <OnboardingTour

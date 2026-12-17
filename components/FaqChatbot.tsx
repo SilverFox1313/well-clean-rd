@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { MessageCircle, Send, X, HelpCircle } from 'lucide-react';
+import { Compass, HelpCircle, MessageCircle, Send, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BUSINESS_INFO, CONFIRMED_FAQS } from '@/data/wellclean-config';
 import { buildWhatsAppUrl } from '@/lib/quote-logic';
@@ -155,7 +155,11 @@ function ChatbotConversationPanel({
   );
 }
 
-export default function FaqChatbot() {
+interface FaqChatbotProps {
+  onOpenTour?: () => void;
+}
+
+export default function FaqChatbot({ onOpenTour }: FaqChatbotProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isQuoteActionsVisible, setIsQuoteActionsVisible] = useState(false);
   const [isCtaNearBottom, setIsCtaNearBottom] = useState(false);
@@ -325,24 +329,41 @@ export default function FaqChatbot() {
         </div>
       </section>
 
-      {/* Botón flotante compacto para abrir el asistente FAQ */}
+      {/* Botones flotantes apilados: Guía encima de FAQ Rápido */}
       <div
-        aria-hidden={isFaqSectionVisible}
-        className={`fixed bottom-4 right-4 z-30 transition-all duration-150 ${
-          isFaqSectionVisible
+        aria-hidden={drawerOpen || isFaqSectionVisible}
+        className={`fixed bottom-4 right-4 z-30 flex flex-col items-end gap-2 transition-all duration-150 ${
+          drawerOpen || isFaqSectionVisible
             ? 'pointer-events-none translate-y-2 opacity-0'
             : isQuoteActionsVisible || isCtaNearBottom
             ? 'pointer-events-none translate-y-2 opacity-0 md:pointer-events-auto md:translate-y-0 md:opacity-100'
             : 'translate-y-0 opacity-100'
         }`}
       >
+        {onOpenTour && (
+          <button
+            type="button"
+            tabIndex={drawerOpen || isFaqSectionVisible ? -1 : undefined}
+            onClick={onOpenTour}
+            aria-label="Abrir guía interactiva"
+            title="Guía rápida"
+            className="inline-flex h-11 sm:h-12 items-center gap-2 rounded-full border border-[#159DD7]/40 bg-white/95 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-slate-900 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:border-[#1085BC] hover:bg-slate-50 dark:border-[#08AFEB]/35 dark:bg-[#131d26]/95 dark:text-slate-100 dark:shadow-black/50 dark:hover:border-[#08AFEB]/60 dark:hover:bg-slate-700/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
+          >
+            <Compass
+              className="h-4 w-4 text-[#0D77A8] dark:text-[#08AFEB]"
+              aria-hidden="true"
+            />
+            <span>Guía</span>
+          </button>
+        )}
+
         <button
           type="button"
-          tabIndex={isFaqSectionVisible ? -1 : undefined}
+          tabIndex={drawerOpen || isFaqSectionVisible ? -1 : undefined}
           onClick={() => setDrawerOpen((prev) => !prev)}
           aria-expanded={drawerOpen}
           aria-label="Abrir asistente de preguntas frecuentes"
-          className="inline-flex h-11 sm:h-12 items-center gap-2 rounded-full border border-[#159DD7]/40 bg-white/95 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-slate-900 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:border-[#1085BC] hover:bg-slate-50 dark:border-[#08AFEB]/35 dark:bg-[#131d26]/95 dark:text-slate-100 dark:shadow-black/50 dark:hover:border-[#08AFEB]/60 dark:hover:bg-slate-700/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
+          className="inline-flex h-11 sm:h-12 items-center gap-2 rounded-full border border-[#159DD7]/40 bg-white/95 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-slate-900 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:border-[#1085BC] hover:bg-slate-50 dark:border-[#08AFEB]/35 dark:bg-[#131d26]/95 dark:text-slate-100 dark:shadow-black/50 dark:hover:border-[#08AFEB]/60 dark:hover:bg-slate-700/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
         >
           <HelpCircle
             className="h-4 w-4 text-[#0D77A8] dark:text-[#08AFEB]"
