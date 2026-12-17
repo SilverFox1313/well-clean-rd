@@ -4,10 +4,12 @@ import {
   isAdminRequestAuthenticated,
   verifySameOriginMutation,
 } from '@/lib/admin-auth-server';
-import { formatHour24To12 } from '@/lib/quote-logic';
+import { formatHour24To12, getSantoDomingoNowParts } from '@/lib/quote-logic';
 import { sanitizeMultiline, sanitizeSingleLine } from '@/lib/sanitize';
 import { getSupabaseAdminClient } from '@/lib/supabase-admin';
 import type {
+  AdminAppointmentFilter,
+  AdminScheduleMetrics,
   AppointmentRecord,
   AppointmentSource,
   AppointmentStatus,
@@ -19,6 +21,8 @@ const SLOT_ID_RE = /^(\d{4}-\d{2}-\d{2})_(\d{2}):00$/;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PHONE_CHARS_RE = /^[+\d\s().-]{7,30}$/;
+const DEFAULT_ADMIN_PAGE_SIZE = 10;
+const MAX_ADMIN_PAGE_SIZE = 50;
 
 const VALID_STATUSES: AppointmentStatus[] = [
   'pendiente',
@@ -78,6 +82,52 @@ function mapRowToAppointment(row: Record<string, unknown>): AppointmentRecord {
   };
 }
 
+function buildMetricsAndActiveSlots(
+  rows: Array<{ date_iso?: unknown; time_slot_id?: unknown; status?: unknown }>,
+  todayIso: string
+): {
+  metrics: AdminScheduleMetrics;
+  activeAppointmentSlots: string[];
+} {
+  let activeCount = 0;
+  let todayCount = 0;
+  let pendingCount = 0;
+  let confirmedCount = 0;
+  const activeAppointmentSlots: string[] = [];
+
+  for (const row of rows) {
+    const status = String(row.status ?? 'pendiente');
+    const dateIso = String(row.date_iso ?? '');
+    const slotId =
+      typeof row.time_slot_id === 'string' ? row.time_slot_id : '';
+
+    if (status !== 'cancelada') {
+      activeCount += 1;
+      if (dateIso === todayIso) {
+        todayCount += 1;
+      }
+      if (slotId) {
+        activeAppointmentSlots.push(slotId);
+      }
+    }
+    if (status === 'pendiente') {
+      pendingCount += 1;
+    } else if (status === 'confirmada') {
+      confirmedCount += 1;
+    }
+  }
+
+  return {
+    metrics: {
+      activeCount,
+      todayCount,
+      pendingCount,
+      confirmedCount,
+    },
+    activeAppointmentSlots,
+  };
+}
+
 export async function GET(req: NextRequest) {
   if (!isAdminRequestAuthenticated(req)) {
     return NextResponse.json(
@@ -94,21 +144,137 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const [daysRes, slotsRes, apptsRes] = await Promise.all([
+  const { searchParams } = new URL(req.url);
+  const isPaginatedRequest =
+    searchParams.has('page') ||
+    searchParams.has('pageSize') ||
+    searchParams.has('filter');
+
+  const rawPage = Number(searchParams.get('page'));
+  const requestedPage =
+    Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+
+  const rawPageSize = Number(searchParams.get('pageSize'));
+  const pageSize =
+    Number.isFinite(rawPageSize) && rawPageSize >= 1
+      ? Math.min(MAX_ADMIN_PAGE_SIZE, Math.floor(rawPageSize))
+      : DEFAULT_ADMIN_PAGE_SIZE;
+
+  const rawFilter = sanitizeSingleLine(searchParams.get('filter'), 16);
+  const filter: AdminAppointmentFilter =
+    rawFilter === 'hoy' || rawFilter === 'proximas' || rawFilter === 'todas'
+      ? rawFilter
+      : 'todas';
+
+  const todayIso = getSantoDomingoNowParts(new Date()).dateIso;
+
+  if (!isPaginatedRequest) {
+    const [daysRes, slotsRes, apptsRes] = await Promise.all([
+      admin.from('blocked_days').select('date_iso'),
+      admin.from('blocked_slots').select('slot_id'),
+      admin
+        .from('appointments')
+        .select('*')
+        .order('date_iso', { ascending: true })
+        .order('time_slot_id', { ascending: true }),
+    ]);
+
+    if (daysRes.error || slotsRes.error || apptsRes.error) {
+      return NextResponse.json(
+        { error: 'Error al consultar la agenda en Supabase.' },
+        { status: 500 }
+      );
+    }
+
+    const blockedDays = (daysRes.data ?? [])
+      .map((r) => r.date_iso)
+      .filter((v): v is string => typeof v === 'string');
+
+    const manualBlockedSlots = (slotsRes.data ?? [])
+      .map((r) => r.slot_id)
+      .filter((v): v is string => typeof v === 'string');
+
+    const appointments = (apptsRes.data ?? []).map((row) =>
+      mapRowToAppointment(row as Record<string, unknown>)
+    );
+
+    const { metrics, activeAppointmentSlots } = buildMetricsAndActiveSlots(
+      (apptsRes.data ?? []) as Array<{
+        date_iso?: unknown;
+        time_slot_id?: unknown;
+        status?: unknown;
+      }>,
+      todayIso
+    );
+
+    const totalCount = appointments.length;
+
+    return NextResponse.json(
+      {
+        blockedDays: Array.from(new Set(blockedDays)),
+        manualBlockedSlots: Array.from(new Set(manualBlockedSlots)),
+        blockedSlots: Array.from(
+          new Set([...manualBlockedSlots, ...activeAppointmentSlots])
+        ),
+        appointments,
+        totalCount,
+        page: 1,
+        pageSize: DEFAULT_ADMIN_PAGE_SIZE,
+        totalPages: Math.max(1, Math.ceil(totalCount / DEFAULT_ADMIN_PAGE_SIZE)),
+        filter: 'todas' as AdminAppointmentFilter,
+        metrics,
+      },
+      {
+        headers: {
+          'Cache-Control': 'no-store, private',
+        },
+      }
+    );
+  }
+
+  const buildFilteredQuery = (pageNum: number) => {
+    let query = admin.from('appointments').select('*', { count: 'exact' });
+    if (filter === 'hoy') {
+      query = query.eq('date_iso', todayIso);
+    } else if (filter === 'proximas') {
+      query = query.gte('date_iso', todayIso).neq('status', 'cancelada');
+    }
+    const from = (pageNum - 1) * pageSize;
+    const to = from + pageSize - 1;
+    return query
+      .order('date_iso', { ascending: true })
+      .order('time_slot_id', { ascending: true })
+      .range(from, to);
+  };
+
+  const [daysRes, slotsRes, metaRes, pageRes] = await Promise.all([
     admin.from('blocked_days').select('date_iso'),
     admin.from('blocked_slots').select('slot_id'),
-    admin
-      .from('appointments')
-      .select('*')
-      .order('date_iso', { ascending: true })
-      .order('time_slot_id', { ascending: true }),
+    admin.from('appointments').select('date_iso, time_slot_id, status'),
+    buildFilteredQuery(requestedPage),
   ]);
 
-  if (daysRes.error || slotsRes.error || apptsRes.error) {
+  if (daysRes.error || slotsRes.error || metaRes.error || pageRes.error) {
     return NextResponse.json(
-      { error: 'Error al consultar la agenda en Supabase.' },
+      { error: 'Error al consultar las citas en Supabase.' },
       { status: 500 }
     );
+  }
+
+  const totalCount = pageRes.count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const safePage = Math.min(requestedPage, totalPages);
+
+  let finalRows = pageRes.data ?? [];
+  if (totalCount > 0 && safePage !== requestedPage) {
+    const clampedRes = await buildFilteredQuery(safePage);
+    if (clampedRes.error) {
+      return NextResponse.json(
+        { error: 'Error al consultar la página solicitada.' },
+        { status: 500 }
+      );
+    }
+    finalRows = clampedRes.data ?? [];
   }
 
   const blockedDays = (daysRes.data ?? [])
@@ -119,13 +285,18 @@ export async function GET(req: NextRequest) {
     .map((r) => r.slot_id)
     .filter((v): v is string => typeof v === 'string');
 
-  const appointments = (apptsRes.data ?? []).map((row) =>
-    mapRowToAppointment(row as Record<string, unknown>)
+  const { metrics, activeAppointmentSlots } = buildMetricsAndActiveSlots(
+    (metaRes.data ?? []) as Array<{
+      date_iso?: unknown;
+      time_slot_id?: unknown;
+      status?: unknown;
+    }>,
+    todayIso
   );
 
-  const activeAppointmentSlots = appointments
-    .filter((a) => a.status !== 'cancelada' && Boolean(a.timeSlotId))
-    .map((a) => a.timeSlotId as string);
+  const appointments = finalRows.map((row) =>
+    mapRowToAppointment(row as Record<string, unknown>)
+  );
 
   return NextResponse.json(
     {
@@ -135,6 +306,12 @@ export async function GET(req: NextRequest) {
         new Set([...manualBlockedSlots, ...activeAppointmentSlots])
       ),
       appointments,
+      totalCount,
+      page: safePage,
+      pageSize,
+      totalPages,
+      filter,
+      metrics,
     },
     {
       headers: {

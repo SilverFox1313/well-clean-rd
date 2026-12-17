@@ -153,6 +153,29 @@ export interface AvailabilitySnapshot {
   storageMode?: 'supabase' | 'local';
 }
 
+export type AdminAppointmentFilter = 'hoy' | 'proximas' | 'todas';
+
+export interface AdminScheduleMetrics {
+  activeCount: number;
+  todayCount: number;
+  pendingCount: number;
+  confirmedCount: number;
+}
+
+export interface PaginatedAppointmentsPage {
+  appointments: AppointmentRecord[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  filter: AdminAppointmentFilter;
+  blockedDays: string[];
+  manualBlockedSlots: string[];
+  blockedSlots: string[];
+  metrics: AdminScheduleMetrics;
+  storageMode?: 'supabase' | 'local';
+}
+
 export interface CreateAppointmentInput
   extends Omit<AppointmentRecord, 'id' | 'createdAt'> {
   sizeOptionId?: string;

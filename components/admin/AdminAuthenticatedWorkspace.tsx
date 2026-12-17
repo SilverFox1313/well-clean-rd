@@ -37,6 +37,7 @@ import {
   getSantoDomingoNowParts,
 } from '@/lib/quote-logic';
 import type {
+  AdminScheduleMetrics,
   AppointmentRecord,
   AppointmentStatus,
   CreateAppointmentInput,
@@ -49,6 +50,38 @@ import ThemeToggle from '@/components/ThemeToggle';
 type AdminTab = 'disponibilidad' | 'citas' | 'testimonios';
 type AppointmentFilter = 'hoy' | 'proximas' | 'todas';
 type TestimonialFilter = 'pending' | 'approved' | 'rejected' | 'all';
+
+const APPOINTMENTS_PAGE_SIZE = 10;
+
+type PaginationItem = number | 'ellipsis-start' | 'ellipsis-end';
+
+function buildPaginationItems(
+  currentPage: number,
+  totalPages: number
+): PaginationItem[] {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+
+  const items: PaginationItem[] = [1];
+  const windowStart = Math.max(2, currentPage - 1);
+  const windowEnd = Math.min(totalPages - 1, currentPage + 1);
+
+  if (windowStart > 2) {
+    items.push('ellipsis-start');
+  }
+
+  for (let p = windowStart; p <= windowEnd; p += 1) {
+    items.push(p);
+  }
+
+  if (windowEnd < totalPages - 1) {
+    items.push('ellipsis-end');
+  }
+
+  items.push(totalPages);
+  return items;
+}
 
 const STATUS_LABELS: Record<AppointmentStatus, string> = {
   pendiente: 'Pendiente',
@@ -92,6 +125,17 @@ export default function AdminAuthenticatedWorkspace({
   );
   const [blockedDays, setBlockedDays] = useState<string[]>([]);
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [paginatedAppointments, setPaginatedAppointments] = useState<
+    AppointmentRecord[]
+  >([]);
+  const [paginatedTotalCount, setPaginatedTotalCount] = useState<number>(0);
+  const [paginatedTotalPages, setPaginatedTotalPages] = useState<number>(1);
+  const [isLoadingAppointmentsPage, setIsLoadingAppointmentsPage] =
+    useState<boolean>(false);
+  const [serverMetrics, setServerMetrics] =
+    useState<AdminScheduleMetrics | null>(null);
+
   const [testimonials, setTestimonials] = useState<TestimonialRecord[]>([]);
   const [testimonialsTableUninitialized, setTestimonialsTableUninitialized] =
     useState(false);
@@ -102,6 +146,17 @@ export default function AdminAuthenticatedWorkspace({
   const [adminActionError, setAdminActionError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const lastFocusSyncRef = useRef<number>(0);
+  const appointmentsSectionRef = useRef<HTMLElement | null>(null);
+  const pageRequestIdRef = useRef<number>(0);
+  const activeTabRef = useRef<AdminTab>(activeTab);
+  const appointmentFilterRef = useRef<AppointmentFilter>(appointmentFilter);
+  const currentPageRef = useRef<number>(currentPage);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+    appointmentFilterRef.current = appointmentFilter;
+    currentPageRef.current = currentPage;
+  }, [activeTab, appointmentFilter, currentPage]);
 
   const loadTestimonialsData = useCallback(async () => {
     try {
@@ -152,6 +207,53 @@ export default function AdminAuthenticatedWorkspace({
     }
   }, [onSessionExpired]);
 
+  const loadAppointmentsPage = useCallback(
+    async (filterToLoad: AppointmentFilter, pageToLoad: number) => {
+      const requestId = ++pageRequestIdRef.current;
+      setIsLoadingAppointmentsPage(true);
+      try {
+        const pageResult =
+          await localAvailabilityService.getAdminAppointmentsPage({
+            filter: filterToLoad,
+            page: pageToLoad,
+            pageSize: APPOINTMENTS_PAGE_SIZE,
+          });
+
+        if (requestId !== pageRequestIdRef.current) return;
+
+        setPaginatedAppointments(pageResult.appointments);
+        setPaginatedTotalCount(pageResult.totalCount);
+        setPaginatedTotalPages(pageResult.totalPages);
+        setBlockedDays(pageResult.blockedDays);
+        setManualBlockedSlots(pageResult.manualBlockedSlots);
+        setCombinedBlockedSlots(pageResult.blockedSlots);
+        setServerMetrics(pageResult.metrics);
+        setStorageMode(pageResult.storageMode ?? 'local');
+        setAdminActionError(null);
+
+        if (pageResult.page !== pageToLoad) {
+          setCurrentPage(pageResult.page);
+        }
+      } catch (err) {
+        if (requestId !== pageRequestIdRef.current) return;
+        if (err instanceof AvailabilityConflictError && err.statusCode === 401) {
+          onSessionExpired('Tu sesión expiró. Ingresa nuevamente.');
+          return;
+        }
+        setAdminActionError(
+          err instanceof Error
+            ? err.message
+            : 'No se pudieron cargar las citas.'
+        );
+      } finally {
+        if (requestId === pageRequestIdRef.current) {
+          setIsLoadingAppointmentsPage(false);
+        }
+      }
+    },
+    [onSessionExpired]
+  );
+
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
@@ -163,6 +265,12 @@ export default function AdminAuthenticatedWorkspace({
 
     const handleSync = () => {
       void loadAvailabilityData();
+      if (activeTabRef.current === 'citas') {
+        void loadAppointmentsPage(
+          appointmentFilterRef.current,
+          currentPageRef.current
+        );
+      }
     };
 
     const handleTestimonialsSync = () => {
@@ -176,6 +284,12 @@ export default function AdminAuthenticatedWorkspace({
       setNowMs(now);
       void loadAvailabilityData();
       void loadTestimonialsData();
+      if (activeTabRef.current === 'citas') {
+        void loadAppointmentsPage(
+          appointmentFilterRef.current,
+          currentPageRef.current
+        );
+      }
     };
 
     const timer = window.setInterval(() => {
@@ -200,7 +314,20 @@ export default function AdminAuthenticatedWorkspace({
       window.removeEventListener('storage', handleSync);
       window.removeEventListener('focus', handleFocusSync);
     };
-  }, [loadAvailabilityData, loadTestimonialsData]);
+  }, [loadAvailabilityData, loadTestimonialsData, loadAppointmentsPage]);
+
+  useEffect(() => {
+    if (activeTab !== 'citas') return;
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        void loadAppointmentsPage(appointmentFilter, currentPage);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, appointmentFilter, currentPage, loadAppointmentsPage]);
 
   const weekData = useMemo(
     () => generateWeekDays(new Date(nowMs), weekOffset, blockedDays),
@@ -211,18 +338,6 @@ export default function AdminAuthenticatedWorkspace({
     () => getSantoDomingoNowParts(new Date(nowMs)).dateIso,
     [nowMs]
   );
-
-  const filteredAppointments = useMemo(() => {
-    if (appointmentFilter === 'hoy') {
-      return appointments.filter((a) => a.dateIso === todayIso);
-    }
-    if (appointmentFilter === 'proximas') {
-      return appointments.filter(
-        (a) => a.dateIso >= todayIso && a.status !== 'cancelada'
-      );
-    }
-    return appointments;
-  }, [appointments, appointmentFilter, todayIso]);
 
   const testimonialCounts = useMemo(() => {
     const pending = testimonials.filter((t) => t.status === 'pending').length;
@@ -242,6 +357,12 @@ export default function AdminAuthenticatedWorkspace({
   }, [testimonials, testimonialFilter]);
 
   const metrics = useMemo(() => {
+    if (serverMetrics && activeTab === 'citas') {
+      return {
+        ...serverMetrics,
+        blockedCount: combinedBlockedSlots.length,
+      };
+    }
     const activeCount = appointments.filter(
       (a) => a.status !== 'cancelada'
     ).length;
@@ -261,7 +382,58 @@ export default function AdminAuthenticatedWorkspace({
       confirmedCount,
       blockedCount: combinedBlockedSlots.length,
     };
-  }, [appointments, combinedBlockedSlots.length, todayIso]);
+  }, [
+    activeTab,
+    appointments,
+    combinedBlockedSlots.length,
+    serverMetrics,
+    todayIso,
+  ]);
+
+  const handleSelectTab = (nextTab: AdminTab) => {
+    setActiveTab(nextTab);
+    setCurrentPage(1);
+  };
+
+  const handleSelectAppointmentFilter = (nextFilter: AppointmentFilter) => {
+    setAppointmentFilter(nextFilter);
+    setCurrentPage(1);
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    const clampedPage = Math.max(1, Math.min(nextPage, paginatedTotalPages));
+    if (clampedPage === currentPage) return;
+    setCurrentPage(clampedPage);
+    if (typeof window !== 'undefined' && appointmentsSectionRef.current) {
+      const prefersReducedMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches;
+      appointmentsSectionRef.current.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    }
+  };
+
+  const safeCurrentPage = Math.max(
+    1,
+    Math.min(currentPage, paginatedTotalPages)
+  );
+  const paginationItems = useMemo(
+    () => buildPaginationItems(safeCurrentPage, paginatedTotalPages),
+    [safeCurrentPage, paginatedTotalPages]
+  );
+  const rangeStart =
+    paginatedTotalCount === 0
+      ? 0
+      : (safeCurrentPage - 1) * APPOINTMENTS_PAGE_SIZE + 1;
+  const rangeEnd =
+    paginatedTotalCount === 0
+      ? 0
+      : Math.min(
+          rangeStart + Math.max(0, paginatedAppointments.length - 1),
+          paginatedTotalCount
+        );
 
   const handleToggleDayBlock = async (dateIso: string, nextBlocked: boolean) => {
     setAdminActionError(null);
@@ -317,7 +489,13 @@ export default function AdminAuthenticatedWorkspace({
       setAppointments((prev) =>
         prev.map((a) => (a.id === appointmentId ? { ...a, status } : a))
       );
-      await loadAvailabilityData();
+      setPaginatedAppointments((prev) =>
+        prev.map((a) => (a.id === appointmentId ? { ...a, status } : a))
+      );
+      await Promise.all([
+        loadAvailabilityData(),
+        loadAppointmentsPage(appointmentFilter, currentPage),
+      ]);
     } catch (err) {
       if (err instanceof AvailabilityConflictError && err.statusCode === 401) {
         onSessionExpired('Tu sesión expiró. Ingresa nuevamente.');
@@ -336,8 +514,12 @@ export default function AdminAuthenticatedWorkspace({
   ) => {
     setAdminActionError(null);
     await localAvailabilityService.createAppointment(input, true);
-    await loadAvailabilityData();
+    setCurrentPage(1);
     setActiveTab('citas');
+    await Promise.all([
+      loadAvailabilityData(),
+      loadAppointmentsPage(appointmentFilter, 1),
+    ]);
   };
 
   const handleModerateTestimonial = async (
@@ -402,7 +584,7 @@ export default function AdminAuthenticatedWorkspace({
           <nav className="hidden sm:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-400">
             <button
               type="button"
-              onClick={() => setActiveTab('disponibilidad')}
+              onClick={() => handleSelectTab('disponibilidad')}
               className={`whitespace-nowrap shrink-0 transition-colors ${
                 activeTab === 'disponibilidad'
                   ? 'text-[#0D77A8] font-semibold dark:text-[#08AFEB]'
@@ -413,7 +595,7 @@ export default function AdminAuthenticatedWorkspace({
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('citas')}
+              onClick={() => handleSelectTab('citas')}
               className={`whitespace-nowrap shrink-0 transition-colors ${
                 activeTab === 'citas'
                   ? 'text-[#0D77A8] font-semibold dark:text-[#08AFEB]'
@@ -424,7 +606,7 @@ export default function AdminAuthenticatedWorkspace({
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('testimonios')}
+              onClick={() => handleSelectTab('testimonios')}
               className={`whitespace-nowrap shrink-0 transition-colors ${
                 activeTab === 'testimonios'
                   ? 'text-[#0D77A8] font-semibold dark:text-[#08AFEB]'
@@ -529,7 +711,7 @@ export default function AdminAuthenticatedWorkspace({
               type="button"
               role="tab"
               aria-selected={activeTab === 'disponibilidad'}
-              onClick={() => setActiveTab('disponibilidad')}
+              onClick={() => handleSelectTab('disponibilidad')}
               className={`min-h-[44px] rounded-lg px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
                 activeTab === 'disponibilidad'
                   ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
@@ -542,7 +724,7 @@ export default function AdminAuthenticatedWorkspace({
               type="button"
               role="tab"
               aria-selected={activeTab === 'citas'}
-              onClick={() => setActiveTab('citas')}
+              onClick={() => handleSelectTab('citas')}
               className={`min-h-[44px] rounded-lg px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
                 activeTab === 'citas'
                   ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
@@ -555,7 +737,7 @@ export default function AdminAuthenticatedWorkspace({
               type="button"
               role="tab"
               aria-selected={activeTab === 'testimonios'}
-              onClick={() => setActiveTab('testimonios')}
+              onClick={() => handleSelectTab('testimonios')}
               className={`min-h-[44px] rounded-lg px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
                 activeTab === 'testimonios'
                   ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
@@ -760,7 +942,7 @@ export default function AdminAuthenticatedWorkspace({
 
         {/* SECCIÓN 2: GESTIÓN DE CITAS */}
         {activeTab === 'citas' && (
-          <section className="mt-6 space-y-5">
+          <section ref={appointmentsSectionRef} className="mt-6 space-y-5 scroll-mt-20">
             {/* Filtro de citas: Hoy / Próximas / Todas */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div
@@ -780,7 +962,7 @@ export default function AdminAuthenticatedWorkspace({
                     type="button"
                     role="tab"
                     aria-selected={appointmentFilter === item.id}
-                    onClick={() => setAppointmentFilter(item.id)}
+                    onClick={() => handleSelectAppointmentFilter(item.id)}
                     className={`min-h-[40px] rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors ${
                       appointmentFilter === item.id
                         ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
@@ -792,12 +974,22 @@ export default function AdminAuthenticatedWorkspace({
                 ))}
               </div>
 
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Mostrando {filteredAppointments.length} registro(s)
+              <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                {isLoadingAppointmentsPage
+                  ? 'Cargando citas...'
+                  : paginatedTotalCount > APPOINTMENTS_PAGE_SIZE
+                  ? `Mostrando ${rangeStart}–${rangeEnd} de ${paginatedTotalCount} registros`
+                  : `Mostrando ${paginatedTotalCount} registro(s)`}
               </p>
             </div>
 
-            {filteredAppointments.length === 0 ? (
+            {isLoadingAppointmentsPage && paginatedAppointments.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0e151b] p-8 text-center">
+                <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                  Cargando citas...
+                </p>
+              </div>
+            ) : paginatedTotalCount === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white dark:border-slate-700 dark:bg-[#0e151b] p-8 text-center">
                 <p className="font-display text-base font-semibold text-slate-900 dark:text-slate-100">
                   No hay citas en este filtro
@@ -816,14 +1008,19 @@ export default function AdminAuthenticatedWorkspace({
                 </button>
               </div>
             ) : (
-              <div className="space-y-4">
-                {filteredAppointments.map((appt) => {
-                  const clientWaUrl = buildClientWhatsAppUrl(
-                    appt.clientPhone,
-                    `Hola ${appt.clientName}, te escribimos de ${BUSINESS_INFO.brandName} respecto a tu cita de ${appt.serviceName} para el ${formatIsoDateShort(appt.dateIso)}${
-                      appt.timeLabel ? ` a las ${appt.timeLabel}` : ''
-                    }.`
-                  );
+              <>
+                <div
+                  className={`space-y-4 transition-opacity ${
+                    isLoadingAppointmentsPage ? 'opacity-65' : 'opacity-100'
+                  }`}
+                >
+                  {paginatedAppointments.map((appt) => {
+                    const clientWaUrl = buildClientWhatsAppUrl(
+                      appt.clientPhone,
+                      `Hola ${appt.clientName}, te escribimos de ${BUSINESS_INFO.brandName} respecto a tu cita de ${appt.serviceName} para el ${formatIsoDateShort(appt.dateIso)}${
+                        appt.timeLabel ? ` a las ${appt.timeLabel}` : ''
+                      }.`
+                    );
 
                   return (
                     <article
@@ -929,7 +1126,82 @@ export default function AdminAuthenticatedWorkspace({
                     </article>
                   );
                 })}
-              </div>
+                </div>
+
+                {paginatedTotalCount > APPOINTMENTS_PAGE_SIZE && (
+                  <nav
+                    aria-label="Paginación de citas"
+                    className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 dark:border-slate-800 dark:bg-[#0e151b] sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <p className="text-center font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 sm:text-left">
+                      Mostrando {rangeStart}–{rangeEnd} de {paginatedTotalCount}{' '}
+                      registros · Página {safeCurrentPage} de{' '}
+                      {paginatedTotalPages}
+                    </p>
+
+                    <div className="flex flex-wrap items-center justify-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={
+                          safeCurrentPage <= 1 || isLoadingAppointmentsPage
+                        }
+                        onClick={() => handlePageChange(safeCurrentPage - 1)}
+                        className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80"
+                        aria-label="Página anterior"
+                      >
+                        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                        <span>Anterior</span>
+                      </button>
+
+                      <div className="flex items-center gap-1">
+                        {paginationItems.map((item) =>
+                          typeof item === 'number' ? (
+                            <button
+                              key={item}
+                              type="button"
+                              disabled={isLoadingAppointmentsPage}
+                              aria-label={`Página ${item}`}
+                              aria-current={
+                                item === safeCurrentPage ? 'page' : undefined
+                              }
+                              onClick={() => handlePageChange(item)}
+                              className={`min-h-[40px] min-w-[40px] rounded-xl px-2.5 py-2 font-mono text-xs font-medium tabular-nums transition-colors ${
+                                item === safeCurrentPage
+                                  ? 'bg-[#159DD7] text-white dark:bg-[#159DD7] dark:text-white'
+                                  : 'border border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-200 dark:hover:border-[#08AFEB]/55 dark:hover:bg-slate-700/80'
+                              }`}
+                            >
+                              {item}
+                            </button>
+                          ) : (
+                            <span
+                              key={item}
+                              aria-hidden="true"
+                              className="px-1.5 font-mono text-xs text-slate-400 dark:text-slate-500"
+                            >
+                              …
+                            </span>
+                          )
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={
+                          safeCurrentPage >= paginatedTotalPages ||
+                          isLoadingAppointmentsPage
+                        }
+                        onClick={() => handlePageChange(safeCurrentPage + 1)}
+                        className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:border-cyan-400/50 dark:hover:bg-slate-700/80"
+                        aria-label="Página siguiente"
+                      >
+                        <span>Siguiente</span>
+                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </nav>
+                )}
+              </>
             )}
           </section>
         )}

@@ -1,13 +1,17 @@
+import { getSantoDomingoNowParts } from '@/lib/quote-logic';
 import { safeParseJson } from '@/lib/sanitize';
 import {
   fetchPublicAvailabilityFromSupabase,
   isSupabaseClientConfigured,
 } from '@/lib/supabase-client';
 import type {
+  AdminAppointmentFilter,
+  AdminScheduleMetrics,
   AppointmentRecord,
   AppointmentStatus,
   AvailabilitySnapshot,
   CreateAppointmentInput,
+  PaginatedAppointmentsPage,
   ScheduleAvailabilityProvider,
 } from '@/types/wellclean';
 
@@ -550,6 +554,142 @@ export class SupabaseWithLocalFallbackProvider
     }
 
     this.toggleLocalDayBlock(dateIso, blocked);
+  }
+
+  private getLocalAppointmentsPage(
+    filter: AdminAppointmentFilter,
+    page: number,
+    pageSize: number
+  ): PaginatedAppointmentsPage {
+    const snapshot = this.getSnapshotSync();
+    const todayIso = getSantoDomingoNowParts(new Date()).dateIso;
+
+    const sorted = [...snapshot.appointments].sort((a, b) => {
+      const dateCmp = a.dateIso.localeCompare(b.dateIso);
+      if (dateCmp !== 0) return dateCmp;
+      return (a.timeSlotId ?? '').localeCompare(b.timeSlotId ?? '');
+    });
+
+    const metrics: AdminScheduleMetrics = {
+      activeCount: sorted.filter((a) => a.status !== 'cancelada').length,
+      todayCount: sorted.filter(
+        (a) => a.dateIso === todayIso && a.status !== 'cancelada'
+      ).length,
+      pendingCount: sorted.filter((a) => a.status === 'pendiente').length,
+      confirmedCount: sorted.filter((a) => a.status === 'confirmada').length,
+    };
+
+    const filtered =
+      filter === 'hoy'
+        ? sorted.filter((a) => a.dateIso === todayIso)
+        : filter === 'proximas'
+        ? sorted.filter(
+            (a) => a.dateIso >= todayIso && a.status !== 'cancelada'
+          )
+        : sorted;
+
+    const safeSize = Math.max(1, Math.min(50, Math.floor(pageSize)));
+    const totalCount = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalCount / safeSize));
+    const safePage = Math.max(1, Math.min(Math.floor(page), totalPages));
+    const start = (safePage - 1) * safeSize;
+
+    return {
+      appointments: filtered.slice(start, start + safeSize),
+      totalCount,
+      page: safePage,
+      pageSize: safeSize,
+      totalPages,
+      filter,
+      blockedDays: snapshot.blockedDays,
+      manualBlockedSlots: snapshot.manualBlockedSlots ?? [],
+      blockedSlots: snapshot.blockedSlots,
+      metrics,
+      storageMode: 'local',
+    };
+  }
+
+  async getAdminAppointmentsPage(params: {
+    filter: AdminAppointmentFilter;
+    page?: number;
+    pageSize?: number;
+  }): Promise<PaginatedAppointmentsPage> {
+    const safePage =
+      Number.isFinite(params.page) && (params.page ?? 1) >= 1
+        ? Math.floor(params.page ?? 1)
+        : 1;
+    const safeSize =
+      Number.isFinite(params.pageSize) && (params.pageSize ?? 10) >= 1
+        ? Math.min(50, Math.floor(params.pageSize ?? 10))
+        : 10;
+
+    try {
+      const url = `/api/admin/schedule?filter=${encodeURIComponent(
+        params.filter
+      )}&page=${safePage}&pageSize=${safeSize}`;
+      const res = await fetch(url, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+
+      const data = await safeParseJson<
+        Partial<PaginatedAppointmentsPage> & {
+          fallback?: boolean;
+          error?: string;
+        }
+      >(res);
+
+      if (res.status === 503 && data?.fallback) {
+        if (IS_PRODUCTION) {
+          throw new AvailabilityConflictError(
+            'El almacenamiento en Supabase no está disponible en producción.',
+            503
+          );
+        }
+        return this.getLocalAppointmentsPage(params.filter, safePage, safeSize);
+      }
+
+      if (!res.ok || !data) {
+        throw new AvailabilityConflictError(
+          data?.error ?? 'No se pudo cargar la página de citas.',
+          res.status
+        );
+      }
+
+      const totalCount = Number(data.totalCount ?? 0);
+      const totalPages = Math.max(
+        1,
+        Number(data.totalPages ?? Math.ceil(totalCount / safeSize))
+      );
+
+      return {
+        appointments: data.appointments ?? [],
+        totalCount,
+        page: Math.max(1, Math.min(Number(data.page ?? safePage), totalPages)),
+        pageSize: Number(data.pageSize ?? safeSize),
+        totalPages,
+        filter: data.filter ?? params.filter,
+        blockedDays: data.blockedDays ?? [],
+        manualBlockedSlots: data.manualBlockedSlots ?? [],
+        blockedSlots: data.blockedSlots ?? [],
+        metrics: data.metrics ?? {
+          activeCount: 0,
+          todayCount: 0,
+          pendingCount: 0,
+          confirmedCount: 0,
+        },
+        storageMode: 'supabase',
+      };
+    } catch (err) {
+      if (err instanceof AvailabilityConflictError) throw err;
+      if (IS_PRODUCTION) {
+        throw new AvailabilityConflictError(
+          'Error de conexión al consultar las citas.',
+          503
+        );
+      }
+      return this.getLocalAppointmentsPage(params.filter, safePage, safeSize);
+    }
   }
 
   async getAppointments(useAdminSession = false): Promise<AppointmentRecord[]> {
