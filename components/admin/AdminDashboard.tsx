@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ShieldCheck } from 'lucide-react';
 import { BUSINESS_INFO } from '@/data/wellclean-config';
 import { safeParseJson } from '@/lib/sanitize';
+import { PRIMARY_CTA_SURFACE_CLASS } from '@/lib/ui-classes';
 import ThemeToggle from '@/components/ThemeToggle';
 
 const AdminAuthenticatedWorkspace = dynamic(
@@ -223,7 +224,7 @@ export default function AdminDashboard() {
                 <button
                   type="submit"
                   disabled={authSubmitting}
-                  className="min-h-[48px] w-full rounded-xl bg-[#159DD7] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] disabled:opacity-60"
+                  className={`min-h-[48px] w-full rounded-xl px-5 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] disabled:opacity-60 ${PRIMARY_CTA_SURFACE_CLASS}`}
                 >
                   {authSubmitting ? 'Verificando...' : 'Entrar al panel'}
                 </button>

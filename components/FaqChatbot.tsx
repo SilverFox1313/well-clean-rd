@@ -6,6 +6,7 @@ import { Compass, HelpCircle, MessageCircle, Send, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BUSINESS_INFO, CONFIRMED_FAQS } from '@/data/wellclean-config';
 import { buildWhatsAppUrl } from '@/lib/quote-logic';
+import { PRIMARY_CTA_SURFACE_CLASS } from '@/lib/ui-classes';
 import type { FaqItem } from '@/types/wellclean';
 
 interface ChatMessage {
@@ -105,7 +106,7 @@ function ChatbotConversationPanel({
                   href={whatsappSupportUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-2.5 inline-flex min-h-[38px] md:min-h-[40px] items-center gap-2 rounded-lg bg-[#159DD7] px-3 py-1.5 md:px-3.5 md:py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
+                  className={`mt-2.5 inline-flex min-h-[38px] md:min-h-[40px] items-center gap-2 rounded-lg px-3 py-1.5 md:px-3.5 md:py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] ${PRIMARY_CTA_SURFACE_CLASS}`}
                 >
                   <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Abrir WhatsApp ({BUSINESS_INFO.whatsappDisplay})</span>
@@ -132,7 +133,7 @@ function ChatbotConversationPanel({
         <div className="grid grid-cols-2 gap-2 sm:flex">
           <button
             type="submit"
-            className="inline-flex min-h-[42px] md:min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-[#159DD7] px-2.5 sm:px-4 py-2 md:py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
+            className={`inline-flex min-h-[42px] md:min-h-[46px] items-center justify-center gap-1.5 rounded-xl px-2.5 sm:px-4 py-2 md:py-2.5 text-xs sm:text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap ${PRIMARY_CTA_SURFACE_CLASS}`}
           >
             <Send className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" aria-hidden="true" />
             <span>Consultar</span>

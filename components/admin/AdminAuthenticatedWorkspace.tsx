@@ -19,6 +19,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { BUSINESS_INFO } from '@/data/wellclean-config';
+import { PRIMARY_CTA_SURFACE_CLASS } from '@/lib/ui-classes';
 import {
   AVAILABILITY_UPDATED_EVENT,
   AvailabilityConflictError,
@@ -707,7 +708,7 @@ export default function AdminAuthenticatedWorkspace({
           <button
             type="button"
             onClick={() => setIsManualModalOpen(true)}
-            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap shrink-0"
+            className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap shrink-0 ${PRIMARY_CTA_SURFACE_CLASS}`}
           >
             <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Registrar cita manual</span>
@@ -1099,7 +1100,7 @@ export default function AdminAuthenticatedWorkspace({
                   <button
                     type="button"
                     onClick={() => setIsManualModalOpen(true)}
-                    className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1]"
+                    className={`mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold ${PRIMARY_CTA_SURFACE_CLASS}`}
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     <span>Registrar cita manual</span>
@@ -1438,7 +1439,7 @@ export default function AdminAuthenticatedWorkspace({
                                 'approved'
                               )
                             }
-                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#159DD7] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] disabled:cursor-not-allowed disabled:opacity-45"
+                            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${PRIMARY_CTA_SURFACE_CLASS}`}
                           >
                             <Check className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>

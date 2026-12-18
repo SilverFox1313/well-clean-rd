@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { Menu, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BUSINESS_INFO } from '@/data/wellclean-config';
+import { PRIMARY_CTA_SURFACE_CLASS } from '@/lib/ui-classes';
 import ThemeToggle from '@/components/ThemeToggle';
 
 const NAV_LINKS = [
@@ -61,7 +62,7 @@ export default function Navbar() {
 
           <a
             href="#cotizador"
-            className="hidden sm:inline-flex h-10 items-center justify-center rounded-lg bg-[#159DD7] px-3.5 sm:px-4 text-xs sm:text-sm font-semibold leading-none text-white transition-colors duration-150 hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
+            className={`hidden sm:inline-flex h-10 items-center justify-center rounded-lg px-3.5 sm:px-4 text-xs sm:text-sm font-semibold leading-none whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] ${PRIMARY_CTA_SURFACE_CLASS}`}
           >
             Cotizar ahora
           </a>

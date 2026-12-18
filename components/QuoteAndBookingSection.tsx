@@ -17,6 +17,7 @@ import {
   COVERAGE_ZONES,
   SERVICES_CATALOG,
 } from '@/data/wellclean-config';
+import { PRIMARY_CTA_SURFACE_CLASS } from '@/lib/ui-classes';
 import {
   AVAILABILITY_UPDATED_EVENT,
   AvailabilityConflictError,
@@ -1327,7 +1328,7 @@ export default function QuoteAndBookingSection({
                   onClick={() => {
                     void handleRegisterBooking();
                   }}
-                  className="inline-flex min-h-[48px] md:min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-4 md:px-5 py-2.5 md:py-3 text-sm md:text-base font-semibold text-white transition-colors duration-150 hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] disabled:opacity-60 dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
+                  className={`inline-flex min-h-[48px] md:min-h-[50px] w-full items-center justify-center gap-2 rounded-xl px-4 md:px-5 py-2.5 md:py-3 text-sm md:text-base font-semibold disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] ${PRIMARY_CTA_SURFACE_CLASS}`}
                 >
                   <Check className="h-5 w-5 shrink-0" aria-hidden="true" />
                   <span className="text-center leading-snug">
@@ -1478,7 +1479,7 @@ export default function QuoteAndBookingSection({
                 href={confirmationModal.whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] dark:focus-visible:ring-[#08AFEB]"
+                className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] ${PRIMARY_CTA_SURFACE_CLASS}`}
               >
                 <MessageCircle className="h-4 w-4 shrink-0 text-[#25D366]" aria-hidden="true" />
                 <span>Enviar también por WhatsApp</span>

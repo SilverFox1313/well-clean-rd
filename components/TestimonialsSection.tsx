@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { SERVICES_CATALOG } from '@/data/wellclean-config';
+import { PRIMARY_CTA_SURFACE_CLASS } from '@/lib/ui-classes';
 import {
   TESTIMONIALS_UPDATED_EVENT,
   getPublicApprovedTestimonials,
@@ -473,7 +474,7 @@ export default function TestimonialsSection() {
                 <button
                   type="button"
                   onClick={openModal}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-3.5 sm:px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
+                  className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl px-3.5 sm:px-5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap ${PRIMARY_CTA_SURFACE_CLASS}`}
                 >
                   <MessageSquarePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Dejar un testimonio</span>
@@ -554,7 +555,7 @@ export default function TestimonialsSection() {
                 <button
                   type="button"
                   onClick={openModal}
-                  className="mt-5 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
+                  className={`mt-5 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] ${PRIMARY_CTA_SURFACE_CLASS}`}
                 >
                   <MessageSquarePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Escribir el primer testimonio</span>
@@ -637,7 +638,7 @@ export default function TestimonialsSection() {
                   <button
                     type="button"
                     onClick={closeModal}
-                    className="min-h-[44px] rounded-xl bg-[#159DD7] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1]"
+                    className={`min-h-[44px] rounded-xl px-5 py-2 text-sm font-semibold ${PRIMARY_CTA_SURFACE_CLASS}`}
                   >
                     Listo
                   </button>
@@ -772,7 +773,7 @@ export default function TestimonialsSection() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="min-h-[44px] rounded-xl bg-[#159DD7] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] disabled:opacity-60"
+                    className={`min-h-[44px] rounded-xl px-5 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] disabled:opacity-60 ${PRIMARY_CTA_SURFACE_CLASS}`}
                   >
                     {submitting ? 'Enviando...' : 'Enviar testimonio'}
                   </button>

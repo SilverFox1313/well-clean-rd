@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { COVERAGE_ZONES, SERVICES_CATALOG } from '@/data/wellclean-config';
+import { PRIMARY_CTA_SURFACE_CLASS } from '@/lib/ui-classes';
 import {
   calculateQuote,
   formatCurrencyRD,
@@ -574,7 +575,7 @@ function ManualAppointmentModalForm({
             <button
               type="submit"
               disabled={submitting || !activeDayObj || activeDayObj.isClosedDay}
-              className="min-h-[44px] rounded-xl bg-[#159DD7] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] disabled:opacity-60"
+              className={`min-h-[44px] rounded-xl px-6 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] disabled:opacity-60 ${PRIMARY_CTA_SURFACE_CLASS}`}
             >
               {submitting ? 'Guardando...' : 'Guardar cita y bloquear horario'}
             </button>

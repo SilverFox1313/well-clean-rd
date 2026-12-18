@@ -10,6 +10,7 @@ import {
   Plus,
   Sparkles,
 } from 'lucide-react';
+import { PRIMARY_CTA_SURFACE_CLASS } from '@/lib/ui-classes';
 import {
   BUSINESS_INFO,
   COVERAGE_ZONES,
@@ -472,7 +473,7 @@ export default function BeforeAfterSection({
                             quantity: cardCfg.quantity,
                           })
                         }
-                        className="inline-flex min-h-[44px] w-full sm:w-1/2 items-center justify-center gap-1.5 rounded-xl bg-[#159DD7] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
+                        className={`inline-flex min-h-[44px] w-full sm:w-1/2 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap ${PRIMARY_CTA_SURFACE_CLASS}`}
                       >
                         <span>Cotizar / Agendar</span>
                         <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />

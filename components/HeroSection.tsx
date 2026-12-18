@@ -10,6 +10,7 @@ import {
   Timer,
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { PRIMARY_CTA_SURFACE_CLASS } from '@/lib/ui-classes';
 import { BUSINESS_INFO, INSTAGRAM_URL } from '@/data/wellclean-config';
 import { buildWhatsAppUrl } from '@/lib/quote-logic';
 import heroLivingImg from '@/src/assets/images/hero_well_clean_living_1796065407632.jpg';
@@ -58,7 +59,7 @@ export default function HeroSection() {
               >
                 <a
                   href="#cotizador"
-                  className="inline-flex min-h-[46px] sm:min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#159DD7] px-4 sm:px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#1085BC] active:bg-[#0C70A1] active:scale-[0.98] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB]"
+                  className={`inline-flex min-h-[46px] sm:min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-4 sm:px-5 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] ${PRIMARY_CTA_SURFACE_CLASS}`}
                 >
                   <span>Cotizar servicio</span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
