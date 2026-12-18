@@ -105,15 +105,20 @@ function OnboardingTourOverlay({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [finishTour]);
 
-  // Desplazamiento al objetivo y seguimiento continuo del rectángulo
+  const hasTarget = Boolean(currentStep.targetId);
+
+  // Desplazamiento al objetivo y seguimiento fluido a 60fps durante el scroll
   useEffect(() => {
     const targetId = currentStep.targetId;
+    let rafId = 0;
+    let scrollFollowRaf = 0;
+    let cancelled = false;
 
     const measure = () => {
-      setViewport({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
+      if (cancelled) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      setViewport({ width: vw, height: vh });
 
       if (!targetId) {
         setTargetRect(null);
@@ -137,30 +142,33 @@ function OnboardingTourOverlay({ onClose }: { onClose: () => void }) {
       });
     };
 
-    if (targetId) {
-      const targetEl = document.querySelector<HTMLElement>(
-        `[data-tour="${targetId}"]`
-      );
-      if (targetEl) {
-        const prefersReduced =
-          typeof window.matchMedia === 'function' &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        targetEl.scrollIntoView({
-          behavior: prefersReduced ? 'auto' : 'smooth',
-          block: 'center',
-        });
-      }
-    }
-
-    let rafId = window.requestAnimationFrame(measure);
-    let syncTicks = 0;
-    const syncInterval = window.setInterval(() => {
-      syncTicks += 1;
+    const startTime = performance.now();
+    const followSmoothScroll = () => {
+      if (cancelled) return;
       measure();
-      if (syncTicks >= 16) {
-        window.clearInterval(syncInterval);
+      if (performance.now() - startTime < 900) {
+        scrollFollowRaf = window.requestAnimationFrame(followSmoothScroll);
       }
-    }, 50);
+    };
+
+    rafId = window.requestAnimationFrame(() => {
+      if (cancelled) return;
+      if (targetId) {
+        const targetEl = document.querySelector<HTMLElement>(
+          `[data-tour="${targetId}"]`
+        );
+        if (targetEl) {
+          const prefersReduced =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          targetEl.scrollIntoView({
+            behavior: prefersReduced ? 'auto' : 'smooth',
+            block: 'center',
+          });
+        }
+      }
+      followSmoothScroll();
+    });
 
     const handleReposition = () => {
       window.cancelAnimationFrame(rafId);
@@ -171,8 +179,9 @@ function OnboardingTourOverlay({ onClose }: { onClose: () => void }) {
     window.addEventListener('resize', handleReposition, { passive: true });
 
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(rafId);
-      window.clearInterval(syncInterval);
+      window.cancelAnimationFrame(scrollFollowRaf);
       window.removeEventListener('scroll', handleReposition);
       window.removeEventListener('resize', handleReposition);
     };
@@ -192,73 +201,11 @@ function OnboardingTourOverlay({ onClose }: { onClose: () => void }) {
 
   const isMobile = viewport.width < 640;
   const pad = isMobile ? 6 : 8;
-
-  // Cálculo de posición para la tarjeta flotante en pasos con targetRect
-  const getFloatingCardStyle = (): React.CSSProperties => {
-    if (!targetRect) return {};
-
-    if (isMobile) {
-      const targetCenterY = targetRect.top + targetRect.height / 2;
-      const placeAtTop = targetCenterY > viewport.height * 0.56;
-      return placeAtTop
-        ? {
-            position: 'fixed',
-            top: '12px',
-            left: '12px',
-            right: '12px',
-            maxHeight: 'calc(100vh - 24px)',
-          }
-        : {
-            position: 'fixed',
-            bottom: '12px',
-            left: '12px',
-            right: '12px',
-            maxHeight: 'calc(100vh - 24px)',
-          };
-    }
-
-    const margin = 16;
-    const gap = 14;
-    const cardWidth = Math.min(400, viewport.width - margin * 2);
-    const estimatedCardHeight = 250;
-
-    const clampedLeft = Math.max(
-      margin,
-      Math.min(targetRect.left, viewport.width - cardWidth - margin)
-    );
-
-    const spaceBelow = viewport.height - (targetRect.top + targetRect.height) - margin;
-    const spaceAbove = targetRect.top - margin;
-
-    if (spaceBelow >= estimatedCardHeight) {
-      return {
-        position: 'fixed',
-        top: `${Math.max(margin, targetRect.top + targetRect.height + gap)}px`,
-        left: `${clampedLeft}px`,
-        width: `${cardWidth}px`,
-        maxHeight: 'calc(100vh - 32px)',
-      };
-    }
-
-    if (spaceAbove >= estimatedCardHeight) {
-      return {
-        position: 'fixed',
-        bottom: `${Math.max(margin, viewport.height - targetRect.top + gap)}px`,
-        left: `${clampedLeft}px`,
-        width: `${cardWidth}px`,
-        maxHeight: 'calc(100vh - 32px)',
-      };
-    }
-
-    // Si el bloque destacado ocupa casi toda la altura visible, anclar abajo sin cubrirlo del todo
-    return {
-      position: 'fixed',
-      bottom: '20px',
-      right: '20px',
-      width: `${cardWidth}px`,
-      maxHeight: 'calc(100vh - 40px)',
-    };
-  };
+  const isSpotlightInViewport =
+    Boolean(targetRect) &&
+    targetRect !== null &&
+    targetRect.top + targetRect.height > 24 &&
+    targetRect.top < viewport.height - 24;
 
   const progressPercent = ((stepIndex + 1) / totalSteps) * 100;
 
@@ -269,18 +216,15 @@ function OnboardingTourOverlay({ onClose }: { onClose: () => void }) {
       aria-modal="true"
       aria-labelledby="onboarding-tour-title"
       aria-describedby="onboarding-tour-desc"
-      style={targetRect ? getFloatingCardStyle() : undefined}
-      className={`${
-        targetRect ? 'z-[60]' : 'relative z-[60] w-full max-w-md'
-      } overflow-y-auto rounded-2xl border border-slate-200/90 bg-white/95 p-5 shadow-2xl backdrop-blur-md dark:border-slate-700/80 dark:bg-[#0e151b]/95`}
+      className="relative z-[60] w-full max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl border border-sky-400/40 bg-slate-900 p-5 shadow-2xl shadow-slate-950/60 ring-1 ring-white/10 dark:border-sky-400/60 dark:bg-slate-50 dark:shadow-black/70 dark:ring-slate-900/10"
     >
       {/* Cabecera con indicador de progreso y cierre */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#159DD7]/25 bg-sky-50 text-[#159DD7] dark:border-[#08AFEB]/30 dark:bg-sky-950/50 dark:text-[#08AFEB]">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-sky-400/35 bg-sky-950/80 text-[#08AFEB] dark:border-[#159DD7]/30 dark:bg-sky-50 dark:text-[#0D77A8]">
             <Compass className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="text-xs font-semibold tabular-nums text-[#0D77A8] dark:text-[#08AFEB]">
+          <span className="text-xs font-semibold tabular-nums text-[#08AFEB] dark:text-[#0D77A8]">
             Paso {stepIndex + 1} de {totalSteps}
           </span>
         </div>
@@ -289,7 +233,7 @@ function OnboardingTourOverlay({ onClose }: { onClose: () => void }) {
           type="button"
           onClick={finishTour}
           aria-label="Cerrar guía rápida"
-          className="inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:bg-slate-700/80 dark:focus-visible:ring-[#08AFEB]"
+          className="inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800/80 text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-700 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08AFEB] dark:border-slate-300 dark:bg-white dark:text-slate-700 dark:hover:border-slate-400 dark:hover:bg-slate-100 dark:hover:text-slate-900 dark:focus-visible:ring-[#159DD7]"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -298,33 +242,33 @@ function OnboardingTourOverlay({ onClose }: { onClose: () => void }) {
       {/* Barra de progreso */}
       <div
         aria-hidden="true"
-        className="mt-3 h-1 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"
+        className="mt-3 h-1 w-full overflow-hidden rounded-full bg-slate-800 dark:bg-slate-200"
       >
         <div
           style={{ width: `${progressPercent}%` }}
-          className="h-full rounded-full bg-[#159DD7] transition-all duration-200 dark:bg-[#08AFEB]"
+          className="h-full rounded-full bg-[#08AFEB] transition-all duration-200 dark:bg-[#159DD7]"
         />
       </div>
 
       <h3
         id="onboarding-tour-title"
-        className="mt-3.5 font-display text-base sm:text-lg font-bold leading-snug text-slate-900 dark:text-slate-100"
+        className="mt-3.5 font-display text-base sm:text-lg font-bold leading-snug text-white dark:text-slate-900"
       >
         {currentStep.title}
       </h3>
       <p
         id="onboarding-tour-desc"
-        className="mt-1.5 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300"
+        className="mt-1.5 text-xs sm:text-sm leading-relaxed text-slate-200 dark:text-slate-600"
       >
         {currentStep.description}
       </p>
 
       {/* Controles de navegación */}
-      <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-200 pt-3.5 dark:border-slate-800">
+      <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-800 pt-3.5 dark:border-slate-200">
         <button
           type="button"
           onClick={finishTour}
-          className="inline-flex min-h-[40px] items-center justify-center rounded-lg px-2.5 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
+          className="inline-flex min-h-[40px] items-center justify-center rounded-lg px-2.5 text-xs font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08AFEB] dark:text-slate-500 dark:hover:bg-slate-200/70 dark:hover:text-slate-900 dark:focus-visible:ring-[#159DD7] whitespace-nowrap"
         >
           Omitir
         </button>
@@ -334,7 +278,7 @@ function OnboardingTourOverlay({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               onClick={handlePrev}
-              className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:border-slate-700 dark:bg-[#131d26] dark:text-slate-100 dark:hover:bg-slate-700/80 dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
+              className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-slate-600 bg-slate-800/60 px-3 py-2 text-xs sm:text-sm font-medium text-slate-100 transition-colors hover:border-slate-500 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08AFEB] dark:border-slate-300 dark:bg-white dark:text-slate-700 dark:hover:border-slate-400 dark:hover:bg-slate-100 dark:focus-visible:ring-[#159DD7] whitespace-nowrap"
             >
               <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Anterior</span>
@@ -344,7 +288,7 @@ function OnboardingTourOverlay({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={handleNext}
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#159DD7] px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:bg-[#159DD7] dark:text-white dark:hover:bg-[#1085BC] dark:active:bg-[#0C70A1] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#159DD7] px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-[#1085BC] active:bg-[#0C70A1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#08AFEB] dark:focus-visible:ring-[#159DD7] whitespace-nowrap"
           >
             <span>
               {isLastStep
@@ -366,19 +310,21 @@ function OnboardingTourOverlay({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50">
-      {/* Capa de clic fuera del diálogo para cerrar/omitir */}
+      {/* Capa de clic fuera del diálogo para cerrar/omitir y respaldo oscuro cuando el spotlight aún entra al viewport */}
       <div
         aria-hidden="true"
         onClick={finishTour}
-        className={`fixed inset-0 transition-colors duration-200 ${
-          targetRect
-            ? 'bg-transparent'
-            : 'bg-slate-900/55 backdrop-blur-xs dark:bg-black/75'
+        className={`fixed inset-0 transition-opacity duration-200 ${
+          !hasTarget
+            ? 'bg-slate-900/55 backdrop-blur-xs opacity-100 dark:bg-black/75'
+            : isSpotlightInViewport
+            ? 'bg-slate-950/65 opacity-0'
+            : 'bg-slate-950/65 opacity-100'
         }`}
       />
 
       {/* Resaltado tipo spotlight sobre el bloque objetivo */}
-      {targetRect && (
+      {hasTarget && targetRect && (
         <div
           aria-hidden="true"
           style={{
@@ -388,16 +334,20 @@ function OnboardingTourOverlay({ onClose }: { onClose: () => void }) {
             height: `${targetRect.height + pad * 2}px`,
             boxShadow: '0 0 0 9999px rgba(2, 6, 23, 0.66)',
           }}
-          className="pointer-events-none fixed z-[55] rounded-2xl border-2 border-[#159DD7] transition-all duration-200 dark:border-[#08AFEB]"
+          className={`pointer-events-none fixed z-[55] rounded-2xl border-2 border-[#159DD7] transition-opacity duration-200 dark:border-[#08AFEB] ${
+            isSpotlightInViewport ? 'opacity-100' : 'opacity-0'
+          }`}
         />
       )}
 
-      {/* Tarjeta flotante o modal centrado */}
-      {targetRect ? (
-        cardBody
-      ) : (
+      {/* Paso 1 centrado; Pasos 2–5 fijos en la parte inferior sin saltos */}
+      {!hasTarget ? (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 pointer-events-none">
           <div className="pointer-events-auto w-full max-w-md">{cardBody}</div>
+        </div>
+      ) : (
+        <div className="fixed bottom-4 left-4 right-4 z-[60] mx-auto w-auto max-w-lg pointer-events-none">
+          <div className="pointer-events-auto w-full">{cardBody}</div>
         </div>
       )}
     </div>
