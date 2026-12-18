@@ -108,7 +108,7 @@ export default function WellCleanLandingApp() {
           onChangeSelection={setQuoteSelection}
           onUserBookingChange={setUserBookingDraft}
         />
-        <FaqChatbot onOpenTour={handleOpenTour} />
+        <FaqChatbot onOpenTour={handleOpenTour} isTourOpen={tourOpen} />
       </main>
       <Footer />
       <OnboardingTour

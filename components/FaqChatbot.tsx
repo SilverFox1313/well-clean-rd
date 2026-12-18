@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { Compass, HelpCircle, MessageCircle, Send, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BUSINESS_INFO, CONFIRMED_FAQS } from '@/data/wellclean-config';
@@ -157,13 +158,202 @@ function ChatbotConversationPanel({
 
 interface FaqChatbotProps {
   onOpenTour?: () => void;
+  isTourOpen?: boolean;
 }
 
-export default function FaqChatbot({ onOpenTour }: FaqChatbotProps) {
+const emptySubscribe = () => () => {};
+
+function supportsFineHover(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+}
+
+type GuidePhase = 'idle' | 'shake' | 'pause' | 'expanded';
+
+function FloatingQuickActions({
+  onOpenTour,
+  onOpenFaq,
+}: {
+  onOpenTour?: () => void;
+  onOpenFaq: () => void;
+}) {
+  const [phase, setPhase] = useState<GuidePhase>('idle');
+  const [isHovered, setIsHovered] = useState(false);
+  const [isKeyboardFocused, setIsKeyboardFocused] = useState(false);
+  const guideButtonRef = useRef<HTMLButtonElement | null>(null);
+  const faqButtonRef = useRef<HTMLButtonElement | null>(null);
+  const lastPointerAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    const guideBtn = guideButtonRef.current;
+    const faqBtn = faqButtonRef.current;
+
+    const resetTransientStates = () => {
+      setIsHovered(false);
+      setIsKeyboardFocused(false);
+      setPhase('idle');
+    };
+
+    window.addEventListener('blur', resetTransientStates);
+    document.addEventListener('visibilitychange', resetTransientStates);
+
+    return () => {
+      window.removeEventListener('blur', resetTransientStates);
+      document.removeEventListener('visibilitychange', resetTransientStates);
+      guideBtn?.blur();
+      faqBtn?.blur();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!onOpenTour || isHovered || isKeyboardFocused) return;
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    let timeoutId = 0;
+    let cancelled = false;
+
+    const scheduleNext = (nextPhase: GuidePhase, delayMs: number) => {
+      timeoutId = window.setTimeout(() => {
+        if (cancelled) return;
+        setPhase(nextPhase);
+        if (nextPhase === 'shake') {
+          scheduleNext('pause', 400);
+        } else if (nextPhase === 'pause') {
+          scheduleNext('expanded', 400);
+        } else if (nextPhase === 'expanded') {
+          scheduleNext('idle', 2500);
+        } else {
+          scheduleNext('shake', 3000);
+        }
+      }, delayMs);
+    };
+
+    scheduleNext('shake', 900);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [onOpenTour, isHovered, isKeyboardFocused]);
+
+  const isGuideExpanded = isHovered || isKeyboardFocused || phase === 'expanded';
+  const isGuideShaking = !isHovered && !isKeyboardFocused && phase === 'shake';
+
+  return (
+    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2.5">
+      {onOpenTour && (
+        <button
+          ref={guideButtonRef}
+          type="button"
+          onPointerDown={() => {
+            lastPointerAtRef.current = Date.now();
+          }}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            setIsHovered(false);
+            setIsKeyboardFocused(false);
+            setPhase('idle');
+            onOpenTour();
+          }}
+          onPointerEnter={(e) => {
+            if (e.pointerType === 'mouse' && supportsFineHover()) {
+              setIsHovered(true);
+            }
+          }}
+          onPointerLeave={() => {
+            setIsHovered(false);
+            setPhase('idle');
+          }}
+          onPointerCancel={() => {
+            setIsHovered(false);
+            setPhase('idle');
+          }}
+          onMouseLeave={() => {
+            setIsHovered(false);
+            setPhase('idle');
+          }}
+          onFocus={(e) => {
+            const isRecentPointer = Date.now() - lastPointerAtRef.current < 400;
+            if (!isRecentPointer && e.currentTarget.matches(':focus-visible')) {
+              setIsKeyboardFocused(true);
+            }
+          }}
+          onBlur={() => setIsKeyboardFocused(false)}
+          aria-label="Abrir guía interactiva: ¿Cómo cotizar?"
+          title="Guía · ¿Cómo cotizar?"
+          className={`floating-pill-hover relative inline-flex h-11 sm:h-12 items-center gap-2 overflow-hidden rounded-full border px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-slate-900 backdrop-blur-md transition-all duration-500 ease-in-out motion-reduce:transition-none motion-reduce:animate-none dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap ${
+            isGuideExpanded
+              ? 'border-[#08AFEB]/80 bg-white shadow-lg shadow-sky-500/20 dark:border-[#08AFEB]/75 dark:bg-[#10202b] dark:shadow-[#08AFEB]/15'
+              : 'border-[#159DD7]/45 bg-white/95 shadow-lg shadow-slate-900/10 dark:border-[#08AFEB]/35 dark:bg-[#131d26]/95 dark:shadow-black/50'
+          } ${isGuideShaking ? 'guide-phase-shake' : ''}`}
+        >
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 bg-gradient-to-r from-[#159DD7]/12 via-sky-400/15 to-[#08AFEB]/20 transition-opacity duration-500 ease-in-out motion-reduce:transition-none dark:from-[#159DD7]/25 dark:via-[#08AFEB]/20 dark:to-cyan-400/25 ${
+              isGuideExpanded ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+          <Compass
+            className={`relative z-10 h-4 w-4 shrink-0 transition-colors duration-500 ease-in-out motion-reduce:transition-none ${
+              isGuideExpanded
+                ? 'text-[#159DD7] dark:text-[#38bdf8]'
+                : 'text-[#0D77A8] dark:text-[#08AFEB]'
+            }`}
+            aria-hidden="true"
+          />
+          <span className="relative z-10 inline-flex items-center">
+            <span>Guía</span>
+            <span
+              className={`inline-block overflow-hidden whitespace-nowrap transition-all duration-500 ease-in-out motion-reduce:transition-none ${
+                isGuideExpanded
+                  ? 'max-w-[160px] pl-1.5 opacity-100'
+                  : 'max-w-0 pl-0 opacity-0'
+              }`}
+            >
+              <span className="text-[#0D77A8] dark:text-[#08AFEB]">
+                · ¿Cómo cotizar?
+              </span>
+            </span>
+          </span>
+        </button>
+      )}
+
+      <button
+        ref={faqButtonRef}
+        type="button"
+        onClick={(e) => {
+          e.currentTarget.blur();
+          setIsHovered(false);
+          setIsKeyboardFocused(false);
+          onOpenFaq();
+        }}
+        aria-expanded={false}
+        aria-label="Abrir asistente de preguntas frecuentes"
+        className="floating-pill-hover inline-flex h-11 sm:h-12 items-center gap-2 rounded-full border border-[#159DD7]/40 bg-white/95 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-slate-900 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors dark:border-[#08AFEB]/35 dark:bg-[#131d26]/95 dark:text-slate-100 dark:shadow-black/50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
+      >
+        <HelpCircle
+          className="h-4 w-4 text-[#0D77A8] dark:text-[#08AFEB]"
+          aria-hidden="true"
+        />
+        <span>FAQ Rápido</span>
+      </button>
+    </div>
+  );
+}
+
+export default function FaqChatbot({
+  onOpenTour,
+  isTourOpen = false,
+}: FaqChatbotProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [isQuoteActionsVisible, setIsQuoteActionsVisible] = useState(false);
-  const [isCtaNearBottom, setIsCtaNearBottom] = useState(false);
-  const [isFaqSectionVisible, setIsFaqSectionVisible] = useState(false);
   const [inputText, setInputText] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -173,72 +363,15 @@ export default function FaqChatbot({ onOpenTour }: FaqChatbotProps) {
     },
   ]);
 
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
   const whatsappSupportUrl = buildWhatsAppUrl(
     `Hola ${BUSINESS_INFO.brandName}, tengo una consulta directa sobre el servicio.`
   );
-
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-
-    const quoteTarget = document.getElementById('cotizador-actions');
-    const faqTarget = document.getElementById('faq');
-    const avoidTargets = Array.from(
-      document.querySelectorAll('[data-faq-avoid="true"]')
-    );
-    const activeAvoidSet = new Set<Element>();
-
-    const quoteObserver = quoteTarget
-      ? new IntersectionObserver(
-          (entries) => {
-            setIsQuoteActionsVisible(Boolean(entries[0]?.isIntersecting));
-          },
-          { threshold: 0.05 }
-        )
-      : null;
-
-    const faqObserver = faqTarget
-      ? new IntersectionObserver(
-          (entries) => {
-            setIsFaqSectionVisible(Boolean(entries[0]?.isIntersecting));
-          },
-          { threshold: 0.05 }
-        )
-      : null;
-
-    const avoidObserver =
-      avoidTargets.length > 0
-        ? new IntersectionObserver(
-            (entries) => {
-              for (const entry of entries) {
-                if (entry.isIntersecting) {
-                  activeAvoidSet.add(entry.target);
-                } else {
-                  activeAvoidSet.delete(entry.target);
-                }
-              }
-              setIsCtaNearBottom(activeAvoidSet.size > 0);
-            },
-            {
-              rootMargin: '-58% 0px 0px 0px',
-              threshold: 0,
-            }
-          )
-        : null;
-
-    if (quoteTarget && quoteObserver) quoteObserver.observe(quoteTarget);
-    if (faqTarget && faqObserver) faqObserver.observe(faqTarget);
-    if (avoidObserver) {
-      for (const target of avoidTargets) {
-        avoidObserver.observe(target);
-      }
-    }
-
-    return () => {
-      quoteObserver?.disconnect();
-      faqObserver?.disconnect();
-      avoidObserver?.disconnect();
-    };
-  }, []);
 
   const handleSelectFaq = (faq: FaqItem) => {
     const uid = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -329,49 +462,17 @@ export default function FaqChatbot({ onOpenTour }: FaqChatbotProps) {
         </div>
       </section>
 
-      {/* Botones flotantes apilados: Guía encima de FAQ Rápido */}
-      <div
-        aria-hidden={drawerOpen || isFaqSectionVisible}
-        className={`fixed bottom-4 right-4 z-30 flex flex-col items-end gap-2 transition-all duration-150 ${
-          drawerOpen || isFaqSectionVisible
-            ? 'pointer-events-none translate-y-2 opacity-0'
-            : isQuoteActionsVisible || isCtaNearBottom
-            ? 'pointer-events-none translate-y-2 opacity-0 md:pointer-events-auto md:translate-y-0 md:opacity-100'
-            : 'translate-y-0 opacity-100'
-        }`}
-      >
-        {onOpenTour && (
-          <button
-            type="button"
-            tabIndex={drawerOpen || isFaqSectionVisible ? -1 : undefined}
-            onClick={onOpenTour}
-            aria-label="Abrir guía interactiva"
-            title="Guía rápida"
-            className="inline-flex h-11 sm:h-12 items-center gap-2 rounded-full border border-[#159DD7]/40 bg-white/95 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-slate-900 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:border-[#1085BC] hover:bg-slate-50 dark:border-[#08AFEB]/35 dark:bg-[#131d26]/95 dark:text-slate-100 dark:shadow-black/50 dark:hover:border-[#08AFEB]/60 dark:hover:bg-slate-700/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
-          >
-            <Compass
-              className="h-4 w-4 text-[#0D77A8] dark:text-[#08AFEB]"
-              aria-hidden="true"
-            />
-            <span>Guía</span>
-          </button>
+      {/* Botones flotantes apilados: Guía encima de FAQ Rápido (portal a document.body para visibilidad constante) */}
+      {isClient &&
+        !drawerOpen &&
+        !isTourOpen &&
+        createPortal(
+          <FloatingQuickActions
+            onOpenTour={onOpenTour}
+            onOpenFaq={() => setDrawerOpen(true)}
+          />,
+          document.body
         )}
-
-        <button
-          type="button"
-          tabIndex={drawerOpen || isFaqSectionVisible ? -1 : undefined}
-          onClick={() => setDrawerOpen((prev) => !prev)}
-          aria-expanded={drawerOpen}
-          aria-label="Abrir asistente de preguntas frecuentes"
-          className="inline-flex h-11 sm:h-12 items-center gap-2 rounded-full border border-[#159DD7]/40 bg-white/95 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-slate-900 shadow-lg shadow-slate-900/10 backdrop-blur-md transition-colors hover:border-[#1085BC] hover:bg-slate-50 dark:border-[#08AFEB]/35 dark:bg-[#131d26]/95 dark:text-slate-100 dark:shadow-black/50 dark:hover:border-[#08AFEB]/60 dark:hover:bg-slate-700/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159DD7] dark:focus-visible:ring-[#08AFEB] whitespace-nowrap"
-        >
-          <HelpCircle
-            className="h-4 w-4 text-[#0D77A8] dark:text-[#08AFEB]"
-            aria-hidden="true"
-          />
-          <span>FAQ Rápido</span>
-        </button>
-      </div>
 
       {/* Panel / Bottom-sheet flotante */}
       <AnimatePresence>

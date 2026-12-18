@@ -55,3 +55,52 @@
   display: none;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .floating-pill-hover:hover {
+    border-color: rgba(16, 133, 188, 0.85);
+    background-color: rgb(248 250 252);
+  }
+
+  .dark .floating-pill-hover:hover {
+    border-color: rgba(8, 175, 235, 0.75);
+    background-color: rgba(16, 32, 43, 0.98);
+  }
+
+  .guide-phase-shake:hover {
+    animation: none !important;
+  }
+}
+
+@keyframes wellclean-guide-nudge {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  20% {
+    transform: translate3d(-3px, 0, 0) rotate(-2deg);
+  }
+  40% {
+    transform: translate3d(3px, 0, 0) rotate(2deg);
+  }
+  60% {
+    transform: translate3d(-2px, 0, 0) rotate(-1.5deg);
+  }
+  80% {
+    transform: translate3d(2px, 0, 0) rotate(1.5deg);
+  }
+}
+
+.guide-phase-shake {
+  animation: wellclean-guide-nudge 0.4s ease-in-out 1;
+  will-change: transform;
+}
+
+.guide-phase-shake:focus-visible {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-phase-shake {
+    animation: none !important;
+  }
+}
